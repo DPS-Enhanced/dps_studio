@@ -26,6 +26,12 @@ StudioPacks = {
         'k4_vwmansion2b_shell', 'k4_vwmansion3_shell', 'k4_vwmansion4b_shell', 'k4_vwmansion4_shell', 'k4_vwmansion5_shell',
         'k4_vwmansion6_shell', 'k4_vwmansion7_shell',
     },
+    ['dps_shells'] = {
+        'appartment', 'barbers_shell', 'caravan_shell', 'frankelientje', 'free_shell1', 'unfurnished_free_shell1',
+        'gunshop_shell', 'methlab_shell', 'micheal_shell', 'moto_shell01_shell', 'pb_haus_shell_001',
+        'playerhouse_appartment_motel', 'playerhouse_hotel', 'playerhouse_tier1', 'playerhouse_tier1_full',
+        'playerhouse_tier2', 'playerhouse_tier3', 'tante_shell', 'traphouse_shell', 'trevors_shell',
+    },
     ['housing_pack'] = {
         'cozy_shell_f', 'cozy_shell_u', 'fury_shell04', 'fury_shell06', 'fury_shell07', 'fury_shell08',
         'fury_shell09', 'jap_shell_f', 'jap_shell_u', 'loft_shell', 'midshell1_f', 'midshell1_u',
