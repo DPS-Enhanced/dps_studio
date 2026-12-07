@@ -76,3 +76,21 @@ function Studio_ShellList()
 end
 
 exports('ShellList', Studio_ShellList)
+
+local packNames = {
+    ['K4MB1-EmptyHousingPack'] = 'K4MB1 Empty pack', ['K4MB1-ExclusiveHousingPack'] = 'K4MB1 Exclusive pack',
+    ['K4MB1-StarterShells'] = 'K4MB1 Starter pack', ['housing_pack'] = 'Housing pack',
+    ['dps_shells'] = 'Free shells', ['ra_rosewood_apartment'] = 'Rosewood apartment',
+    ['qs_wooden_shell_pack'] = 'Quasar wooden pack', ['qs_everyday_homes'] = 'Quasar everyday homes',
+    ['qs_modern_garages_living'] = 'Quasar garages', ['jordqn_free_shells'] = 'Jordqn free shells',
+    ['dc_hotelshell'] = 'DC hotel', ['Shell5'] = 'Pata shell',
+}
+
+---The pack a shell comes from, as a short name; nil if it is in no listed pack.
+exports('ShellPack', function(model)
+    for res, models in pairs(StudioPacks) do
+        for _, m in ipairs(models) do
+            if m == model then return packNames[res] or res end
+        end
+    end
+end)
