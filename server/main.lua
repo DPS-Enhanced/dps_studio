@@ -24,23 +24,32 @@ local function iplOwner(ipl, except)
 end
 local function who(src) return (GetPlayerName(src) or ('id ' .. tostring(src))):sub(1, 60) end
 
+-- ---------------------------------------------------------------- logs
+-- Every action goes to the console (setr dps:log 1) and to the shared DPS log, so staff can see
+-- who did what. `Log('info', 'room.create', src, 'made room %s', name)`.
+local logOn = GetConvarInt('dps:log', 0) == 1
+function Log(level, event, src, msg, ...)
+    local text = select('#', ...) > 0 and msg:format(...) or msg
+    local actor = src and src > 0 and who(src) or 'server'
+    if logOn or level == 'error' or level == 'warn' then
+        local out = ('[%s] %s: %s'):format(event, actor, text)
+        if level == 'error' then lib.print.error(out) elseif level == 'warn' then lib.print.warn(out) else lib.print.info(out) end
+    end
+    if lib.logger then lib.logger(src or 0, event, ('%s: %s'):format(actor, text)) end
+end
+
 -- ---------------------------------------------------------------- data sources
 local function loadShells()
-    shells = Studio.ParseShells(LoadResourceFile('qs-housing', 'config/main.lua'))
+    shells = Studio_ShellList()
     shellSet = {}
     for _, m in ipairs(shells) do shellSet[m] = true end
+    Log('info', 'shells.load', nil, '%d shells from %d packs', #shells, (function() local n = 0 for _ in pairs(StudioPacks) do n = n + 1 end return n end)())
 end
 
 local function furniture()
     if not furnCats then
-        local cats, models = Studio.ParseFurniture(LoadResourceFile('qs-housing', 'config/furniture.lua'),
-            'nui://qs-housing/web/images/', { vector3 = vector3, vec3 = vec3, vector4 = vector4, vec4 = vec4 })
+        local cats, models = {}, {}
         local n = 0
-        for _ in pairs(models) do n = n + 1 end
-        if n == 0 then
-            lib.print.warn('furniture: could not read qs-housing config/furniture.lua, will try again next time')
-            return cats, models
-        end
         -- the full library (html/library.json, built by tools/build_library.py): every game object
         -- and every model the server streams. Any of them may be placed.
         local libN = 0
