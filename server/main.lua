@@ -35,7 +35,7 @@ function Log(level, event, src, msg, ...)
         local out = ('[%s] %s: %s'):format(event, actor, text)
         if level == 'error' then lib.print.error(out) elseif level == 'warn' then lib.print.warn(out) else lib.print.info(out) end
     end
-    if lib.logger then lib.logger(src or 0, event, ('%s: %s'):format(actor, text)) end
+    if GetResourceState('dps_core') == 'started' then exports.dps_core:Record(event, src, text) end
 end
 
 -- ---------------------------------------------------------------- data sources
