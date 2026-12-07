@@ -16,6 +16,16 @@ StudioPacks = {
         'k4_trevor1_empty', 'k4_v16mid4_empty', 'k4_vwhouse2_empty', 'k4_vwmansion1_empty',
         'k4_vwmansion2a_empty', 'k4_vwmansion4_empty', 'k4_vwmansion4b_empty',
     },
+    ['K4MB1-ExclusiveHousingPack'] = {
+        'k4_apa1_shell', 'k4_apa2_shell', 'k4_apa3_shell', 'k4_house10_shell', 'k4_house11_shell', 'k4_house12_shell',
+        'k4_house13_shell', 'k4_house14_shell', 'k4_house1_shell', 'k4_house2_shell', 'k4_house3_shell', 'k4_house4_shell',
+        'k4_house5_shell', 'k4_house6_shell', 'k4_house7_shell', 'k4_house8_shell', 'k4_house9_shell', 'k4_loft1_shell',
+        'k4_loft2_shell', 'k4_loft3_shell', 'k4_manor1_shell', 'k4_manor2_shell', 'k4_modern10_shell', 'k4_modern1_shell',
+        'k4_modern2_shell', 'k4_modern3_shell', 'k4_modern4_shell', 'k4_modern5_shell', 'k4_modern6_shell', 'k4_modern7_shell',
+        'k4_modern8_shell', 'k4_modern9_shell', 'k4_penthouse2_shell', 'k4_penthouse_shell', 'k4_vwmansion2a_shell',
+        'k4_vwmansion2b_shell', 'k4_vwmansion3_shell', 'k4_vwmansion4b_shell', 'k4_vwmansion4_shell', 'k4_vwmansion5_shell',
+        'k4_vwmansion6_shell', 'k4_vwmansion7_shell',
+    },
     ['housing_pack'] = {
         'cozy_shell_f', 'cozy_shell_u', 'fury_shell04', 'fury_shell06', 'fury_shell07', 'fury_shell08',
         'fury_shell09', 'jap_shell_f', 'jap_shell_u', 'loft_shell', 'midshell1_f', 'midshell1_u',
