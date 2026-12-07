@@ -1,17 +1,62 @@
--- SHARED. The shell packs on this server. A shell shows in Studio when its pack is listed here
--- and the shell is in ShellMeta (shared/shellmeta.lua). Add a pack's name when its resource is
--- ensured in server.cfg.
+-- SHARED. The shell packs on this server: resource name and the shell models it streams.
+-- Add a pack here when its resource is ensured in server.cfg. Pack, use and type for the
+-- search come from ShellMeta (shared/shellmeta.lua); shells missing there still show.
 StudioPacks = {
-    ['K4MB1 Empty'] = true,
+    ['K4MB1-EmptyHousingPack'] = {
+        'k4_1story_empty', 'k4_2story_empty', 'k4_3story_empty', 'k4_4story_empty',
+        'k4_apa1_empty', 'k4_apa2_empty', 'k4_apa3_empty',
+        'k4_box_extra_large_1x', 'k4_box_extra_large_2x', 'k4_box_extra_large_3x', 'k4_box_extra_large_4x',
+        'k4_box_large_1x', 'k4_box_large_2x', 'k4_box_large_3x', 'k4_box_large_4x',
+        'k4_box_medium_1x', 'k4_box_medium_2x', 'k4_box_medium_3x', 'k4_box_small_1x', 'k4_box_small_2x',
+        'k4_classic6_empty', 'k4_highend6_empty', 'k4_highend7_empty',
+        'k4_house12_empty', 'k4_house13_empty', 'k4_house1_empty', 'k4_house2_empty', 'k4_house3_empty',
+        'k4_house7_empty', 'k4_house7_empty2', 'k4_house8_empty', 'k4_house9_empty',
+        'k4_manor1_empty', 'k4_michael_empty', 'k4_modern10_empty', 'k4_modern3_empty', 'k4_modern4_empty',
+        'k4_modern6_empty', 'k4_modern8_empty', 'k4_modern9_empty', 'k4_ranch2_empty', 'k4_richman1_empty',
+        'k4_trevor1_empty', 'k4_v16mid4_empty', 'k4_vwhouse2_empty', 'k4_vwmansion1_empty',
+        'k4_vwmansion2a_empty', 'k4_vwmansion4_empty', 'k4_vwmansion4b_empty',
+    },
+    ['housing_pack'] = {
+        'cozy_shell_f', 'cozy_shell_u', 'fury_shell04', 'fury_shell06', 'fury_shell07', 'fury_shell08',
+        'fury_shell09', 'jap_shell_f', 'jap_shell_u', 'loft_shell', 'midshell1_f', 'midshell1_u',
+        'midshell2_f', 'midshell2_u', 'skyview_shell_f', 'skyview_shell_u', 'starter_shell_f', 'starter_shell_u',
+    },
+    ['K4MB1-StarterShells'] = {
+        'k4_container_shell', 'k4_garage6_shell', 'k4_hotel4_furn', 'k4_house11_shell', 'k4_house3_shell',
+        'k4_house4_furn', 'k4_lester1_shell', 'k4_michael_shell', 'k4_modern9_shell', 'k4_motel2_furn',
+        'k4_office6_shell', 'k4_ranch1_shell', 'k4_shell_medium1', 'k4_store1_shell', 'k4_trailer1_shell',
+        'k4_trevor1_shell', 'k4_v16low1_shell', 'k4_v16mid1_shell', 'k4_warehouse1_shell', 'k4_warehouse4_shell',
+    },
+    ['ra_rosewood_apartment'] = { 'rosewood_apart' },
+    ['qs_wooden_shell_pack'] = {
+        'qs_wooden_shell_01', 'qs_wooden_shell_02', 'qs_wooden_shell_03', 'qs_wooden_shell_04', 'qs_wooden_shell_05',
+    },
+    ['qs_everyday_homes'] = {
+        'qs_housing_shell_med_01', 'qs_housing_shell_med_02', 'qs_housing_shell_med_03',
+        'qs_housing_shell_small_01', 'qs_housing_shell_small_02',
+    },
+    ['qs_modern_garages_living'] = {
+        'qs_garage_shell_med_01', 'qs_garage_shell_med_02', 'qs_garage_shell_med_03',
+        'qs_garage_shell_small_01', 'qs_garage_shell_small_02',
+    },
+    ['jordqn_free_shells'] = { 'apart_luxe_1', 'coke_business_empty', 'motel_low', 'warehouse_small' },
+    ['dc_hotelshell'] = { 'dchotel_shell' },
+    ['Shell5'] = { 'pata_shell5' },
 }
 
----The shell models of every listed pack, sorted by name.
+---The shell models of every listed pack whose resource is started, sorted by name.
 ---@return string[]
 function Studio_ShellList()
-    local out = {}
-    for model, meta in pairs(ShellMeta or {}) do
-        if StudioPacks[meta.pack] then out[#out + 1] = model end
+    local out, seen = {}, {}
+    for res, models in pairs(StudioPacks) do
+        if GetResourceState(res) == 'started' then
+            for _, m in ipairs(models) do
+                if not seen[m] then seen[m] = true; out[#out + 1] = m end
+            end
+        end
     end
     table.sort(out)
     return out
 end
+
+exports('ShellList', Studio_ShellList)
