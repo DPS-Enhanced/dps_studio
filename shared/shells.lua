@@ -62,7 +62,8 @@ StudioPacks = {
     ['Shell5'] = { 'pata_shell5' },
     -- the K4MB1 starter shells that ship inside dps_housing
     ['dps_housing'] = {
-        'container_shell', 'furnitured_midapart', 'modernhotel_shell', 'shell_frankaunt', 'shell_garagem',
+        -- left out, it crashes the Enhanced game when built (8 Dec 2026): furnitured_midapart
+        'container_shell', 'modernhotel_shell', 'shell_frankaunt', 'shell_garagem',
         'shell_lester', 'shell_michael', 'shell_office1', 'shell_ranch', 'shell_store1', 'shell_trailer',
         'shell_trevor', 'shell_v16low', 'shell_v16mid', 'shell_warehouse1', 'standardmotel_shell',
     },
