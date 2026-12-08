@@ -123,7 +123,14 @@ feature and nothing else.
 
 ## Recent changes
 
-All 12 November 2026, version 1.6.0.
+December 2026, for the DPS server on GTAV Enhanced:
+
+- **Shell list per pack.** `shared/shells.lua` lists every shell the server streams, by pack (K4MB1 Exclusive, dps_shells and the others): 130 shells.
+- **`ShellList` export.** Every streamed shell, for [dps_housing](https://github.com/DPS-Enhanced/dps_housing), which sells them as homes.
+- **`ShellPack(model)` export.** Which pack a shell model comes from.
+- **The record.** Studio's log lines go to the `dps_core` record (`/dpslogs`) when `dps_core` is running.
+
+12 November 2026, version 1.6.0:
 
 - **Owners and managers.** A room or portal has an owner, who can be a person or a group. The owner sets who gets in and can name managers to do it for them. Group leaders manage by rank until the owner says otherwise.
 - **Portals.** Two places joined like a door. Make one side, go wherever the other side is, and finish it later from the Portals tab. A portal takes the same lock rules as a room.
