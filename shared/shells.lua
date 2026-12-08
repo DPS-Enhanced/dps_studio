@@ -27,7 +27,8 @@ StudioPacks = {
         'k4_vwmansion6_shell', 'k4_vwmansion7_shell',
     },
     ['dps_shells'] = {
-        'appartment', 'barbers_shell', 'caravan_shell', 'frankelientje', 'free_shell1', 'unfurnished_free_shell1',
+        -- left out, it crashes the Enhanced game when built (7 Dec 2026): free_shell1
+        'appartment', 'barbers_shell', 'caravan_shell', 'frankelientje', 'unfurnished_free_shell1',
         'gunshop_shell', 'methlab_shell', 'micheal_shell', 'moto_shell01_shell', 'pb_haus_shell_001',
         'playerhouse_appartment_motel', 'playerhouse_hotel', 'playerhouse_tier1', 'playerhouse_tier1_full',
         'playerhouse_tier2', 'playerhouse_tier3', 'tante_shell', 'traphouse_shell', 'trevors_shell',

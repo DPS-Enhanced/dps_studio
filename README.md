@@ -125,7 +125,7 @@ feature and nothing else.
 
 December 2026, for the DPS server on GTAV Enhanced:
 
-- **Shell list per pack.** `shared/shells.lua` lists every shell the server streams, by pack (K4MB1 Exclusive, dps_shells and the others): 123 shells. Seven furnished Fury shells are left out because they crash the Enhanced game when built: `cozy_shell_f`, `midshell1_f`, `midshell2_f`, `starter_shell_f`, `fury_shell07`, `fury_shell08`, `fury_shell09`.
+- **Shell list per pack.** `shared/shells.lua` lists every shell the server streams, by pack (K4MB1 Exclusive, dps_shells and the others): 122 shells. Eight shells are left out because they crash the Enhanced game when built: `free_shell1` and seven furnished Fury shells (`cozy_shell_f`, `midshell1_f`, `midshell2_f`, `starter_shell_f`, `fury_shell07`, `fury_shell08`, `fury_shell09`).
 - **Shell names in the log.** The game log names each shell before Studio loads it and before it builds it, so a crash on a bad model names the model.
 - **`ShellList` export.** Every streamed shell, for [dps_housing](https://github.com/DPS-Enhanced/dps_housing), which sells them as homes.
 - **`ShellPack(model)` export.** Which pack a shell model comes from.
