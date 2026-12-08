@@ -60,6 +60,12 @@ StudioPacks = {
     ['jordqn_free_shells'] = { 'apart_luxe_1', 'coke_business_empty', 'motel_low', 'warehouse_small' },
     ['dc_hotelshell'] = { 'dchotel_shell' },
     ['Shell5'] = { 'pata_shell5' },
+    -- the K4MB1 starter shells that ship inside dps_housing
+    ['dps_housing'] = {
+        'container_shell', 'furnitured_midapart', 'modernhotel_shell', 'shell_frankaunt', 'shell_garagem',
+        'shell_lester', 'shell_michael', 'shell_office1', 'shell_ranch', 'shell_store1', 'shell_trailer',
+        'shell_trevor', 'shell_v16low', 'shell_v16mid', 'shell_warehouse1', 'standardmotel_shell',
+    },
 }
 
 ---The shell models of every listed pack whose resource is started, sorted by name.
@@ -85,7 +91,7 @@ local packNames = {
     ['dps_shells'] = 'Free shells', ['ra_rosewood_apartment'] = 'Rosewood apartment',
     ['qs_wooden_shell_pack'] = 'Quasar wooden pack', ['qs_everyday_homes'] = 'Quasar everyday homes',
     ['qs_modern_garages_living'] = 'Quasar garages', ['jordqn_free_shells'] = 'Jordqn free shells',
-    ['dc_hotelshell'] = 'DC hotel', ['Shell5'] = 'Pata shell',
+    ['dc_hotelshell'] = 'DC hotel', ['Shell5'] = 'Pata shell', ['dps_housing'] = 'K4MB1 Starter pack',
 }
 
 ---The pack a shell comes from, as a short name; nil if it is in no listed pack.
