@@ -206,11 +206,13 @@ local function previewShell(model)
     local h = joaat(model)
     pv.center, pv.minZ = BASE, BASE.z
     if not IsModelInCdimage(h) then return false, model .. ' is in the housing list but its file is not streamed' end
+    print(('[dps-studio] loading shell %s'):format(model))
     if not pcall(lib.requestModel, h, 15000) then return false, model .. ' did not load in time' end
     -- the preview may have ended, or another shell been picked, while this one loaded
     if not pv.on or pv.token ~= my then SetModelAsNoLongerNeeded(h); return false end
     clearShell()
     pv.hash = h
+    print(('[dps-studio] building shell %s'):format(model))
     pv.obj = CreateObjectNoOffset(h, BASE.x, BASE.y, BASE.z, false, false, false)
     FreezeEntityPosition(pv.obj, true)
     local mn, mx = GetModelDimensions(h)
