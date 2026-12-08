@@ -33,9 +33,10 @@ StudioPacks = {
         'playerhouse_tier2', 'playerhouse_tier3', 'tante_shell', 'traphouse_shell', 'trevors_shell',
     },
     ['housing_pack'] = {
-        'cozy_shell_f', 'cozy_shell_u', 'fury_shell04', 'fury_shell06', 'fury_shell07', 'fury_shell08',
-        'fury_shell09', 'jap_shell_f', 'jap_shell_u', 'loft_shell', 'midshell1_f', 'midshell1_u',
-        'midshell2_f', 'midshell2_u', 'skyview_shell_f', 'skyview_shell_u', 'starter_shell_f', 'starter_shell_u',
+        -- left out, they crash the Enhanced game when built (7 Dec 2026): cozy_shell_f, midshell1_f,
+        -- midshell2_f, starter_shell_f, fury_shell07, fury_shell08, fury_shell09
+        'cozy_shell_u', 'fury_shell04', 'fury_shell06', 'jap_shell_f', 'jap_shell_u', 'loft_shell',
+        'midshell1_u', 'midshell2_u', 'skyview_shell_f', 'skyview_shell_u', 'starter_shell_u',
     },
     ['K4MB1-StarterShells'] = {
         'k4_container_shell', 'k4_garage6_shell', 'k4_hotel4_furn', 'k4_house11_shell', 'k4_house3_shell',
