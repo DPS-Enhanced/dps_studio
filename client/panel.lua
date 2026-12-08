@@ -271,6 +271,12 @@ local function walk()
     RenderScriptCams(false, false, 0, true, true)
     pv.spots, pv.spotN = insideSpots(), 1
     local p = pv.spots[1] or floorPoint()
+    do
+        local mn, mx = GetModelDimensions(pv.hash)
+        print(('[dps-studio] walk in %s: %d inside spots, put at %.1f %.1f %.1f, shell floor %.1f top %.1f, size %.1f x %.1f x %.1f, collision loaded %s')
+            :format(tostring(pv.model), #pv.spots, p.x, p.y, p.z, pv.minZ, BASE.z + mx.z, mx.x - mn.x, mx.y - mn.y, mx.z - mn.z,
+                tostring(HasCollisionLoadedAroundEntity(pv.obj))))
+    end
     SetEntityCollision(ped, true, true)
     SetEntityCoords(ped, p.x, p.y, p.z, false, false, false, false)
     SetEntityVisible(ped, true, false)
@@ -346,6 +352,7 @@ local function walk()
                     nextFall = now + 500
                     if GetEntityCoords(cache.ped).z < pv.minZ - 20.0 then
                         local f = (pv.spots and pv.spots[pv.spotN or 1]) or floorPoint()
+                        print(('[dps-studio] walk in %s: fell through, put back at %.1f %.1f %.1f'):format(tostring(pv.model), f.x, f.y, f.z))
                         SetEntityCoords(cache.ped, f.x, f.y, f.z, false, false, false, false)
                     end
                 end
