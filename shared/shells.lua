@@ -60,6 +60,9 @@ StudioPacks = {
     ['jordqn_free_shells'] = { 'apart_luxe_1', 'coke_business_empty', 'motel_low', 'warehouse_small' },
     ['dc_hotelshell'] = { 'dchotel_shell' },
     ['Shell5'] = { 'pata_shell5' },
+    -- the lab shells that come with qs-drugs-creator and the interiors that come with qs-motorhome
+    ['K4MB1-QuasarDrugs'] = { 'k4mb1_basement5_shell', 'shell_coke1', 'shell_weed' },
+    ['K4MB1-Motorhomes'] = { 'container2_shell', 'default_housing3_k4mb1' },
     -- the K4MB1 starter shells that ship inside dps_housing
     ['dps_housing'] = {
         -- left out, it crashes the Enhanced game when built (8 Dec 2026): furnitured_midapart
