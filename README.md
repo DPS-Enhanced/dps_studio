@@ -11,6 +11,27 @@ or joins two places with a portal once. After that the owner decides who gets in
 and gangs from a rank up, a key item, or a passcode. Owners can hand that job to managers. Staff
 do not have to be called every time someone joins a business.
 
+## What it looks like
+
+All of these are from the game. They were taken in October 2026, before version 1.6.0, so the
+Portals tab is not in them.
+
+| Rooms | Place | Doors | History |
+|---|---|---|---|
+| <img src="docs/screenshots/01-rooms.jpg" alt="The Rooms tab with three rooms" width="210"> | <img src="docs/screenshots/02-place-library.jpg" alt="The Place tab: the furniture library with a picture for each piece" width="210"> | <img src="docs/screenshots/10-doors.jpg" alt="The Doors tab: the city's doors and who can open them" width="210"> | <img src="docs/screenshots/11-history.jpg" alt="The History tab: every change, with who and when" width="210"> |
+
+A shell on preview in the sky, before it is used:
+
+![The Shells tab with a shell floating in the sky](docs/screenshots/07-shells.jpg)
+
+Placing a piece. It is see-through until it is put down, and the keys are along the bottom:
+
+<img src="docs/screenshots/04-placing.jpg" alt="A filing cabinet being placed in an office" width="640">
+
+Inspect, and the photo booth at work:
+
+<img src="docs/screenshots/08-inspect.jpg" alt="The Inspect card for a shell" width="280"> <img src="docs/screenshots/13-photo-booth-art.jpg" alt="The photo booth taking a picture of a painting" width="340">
+
 ## Features
 
 Everything below is admin only (ACE `dps.entityselector`) unless it says "all players".
