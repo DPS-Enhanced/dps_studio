@@ -66,19 +66,22 @@ CreateThread(function()
     lib.print.info(('vehicle photos: %d on file, %d skipped%s'):format(n, s, base() == '' and ', no address set (dps:photo_base)' or ''))
 end)
 
--- What the panel needs for its button: how many vehicles still want a picture, and their names.
+local function valid(model) return type(model) == 'string' and #model <= 64 and model:match('^[%w_%-]+$') ~= nil and model == model:lower() end
+
+-- What the panel needs for its button. The server knows the framework's vehicle list and which
+-- vehicles are done; the admin's game knows every vehicle model that is really loaded (add-on
+-- packs included), so the game adds those and drops the ones whose pack is not running.
 lib.callback.register('dps-studio:carList', function(src)
     if not allowed(src) or not loaded then return nil end
-    local need, have = {}, 0
-    for name in pairs(models()) do
-        if photos[name] then have = have + 1 elseif not skipped[name] then need[#need + 1] = name end
-    end
-    table.sort(need)
-    return { need = need, have = have, address = base() ~= '' }
+    local names, done, have = {}, {}, 0
+    for name in pairs(models()) do names[#names + 1] = name end
+    for name in pairs(photos) do done[name] = true; have = have + 1 end
+    for name in pairs(skipped) do done[name] = true end
+    return { names = names, done = done, have = have, address = base() ~= '' }
 end)
 
 lib.callback.register('dps-studio:carSkip', function(src, model, why)
-    if not allowed(src) or type(model) ~= 'string' or not models()[model] then return false end
+    if not allowed(src) or not valid(model) then return false end
     why = why == 'empty' and 'empty' or 'failed'
     skipped[model] = why
     MySQL.query.await('INSERT INTO dps_studio_carphotos (model, state, version) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE state = VALUES(state), version = 0', { model, why })
@@ -97,7 +100,7 @@ RegisterNetEvent('dps-studio:carSave', function(model, b64)
     local src = source
     local function answer(ok, err) TriggerClientEvent('dps-studio:carSaved', src, model, ok, err) end
     if not allowed(src) then return answer(false, 'Studio is for admins') end
-    if type(model) ~= 'string' or not models()[model] then return answer(false, 'Not a vehicle the server knows') end
+    if not valid(model) then return answer(false, 'Not a vehicle name') end
     if type(b64) ~= 'string' or #b64 < 400 or #b64 > MAX_B64 or #b64 % 4 ~= 0 or b64:find('[^%w%+/=]') then return answer(false, 'Bad picture') end
     if base() == '' then return answer(false, 'No picture address set on the server (dps:photo_base)') end
     local bytes = decode(b64)
@@ -117,7 +120,7 @@ end)
 RegisterNetEvent('dps-studio:carRaw', function(model, dataUri)
     local src = source
     if GetConvarInt('dps:log', 0) ~= 1 or not allowed(src) then return end
-    if type(model) ~= 'string' or not models()[model] or type(dataUri) ~= 'string' or #dataUri > MAX_B64 then return end
+    if not valid(model) or type(dataUri) ~= 'string' or #dataUri > MAX_B64 then return end
     local b64 = dataUri:match('^data:image/webp;base64,([%w%+/=]+)$')
     if not b64 or #b64 % 4 ~= 0 then return end
     local bytes = decode(b64)
