@@ -677,6 +677,41 @@ RegisterNUICallback('booth', function(d, cb)
     end)
 end)
 
+-- Vehicles that still need a picture: the framework's list and every vehicle model this game
+-- has loaded, less the ones that are done and the ones whose pack is not running.
+RegisterNUICallback('carList', function(_, cb)
+    local r = lib.callback.await('dps-studio:carList', false)
+    if type(r) ~= 'table' then return cb({}) end
+    local seen, need, done = {}, {}, type(r.done) == 'table' and r.done or {}
+    local function add(name)
+        if type(name) ~= 'string' then return end
+        name = name:lower()
+        if seen[name] or not name:match('^[%w_%-]+$') or #name > 64 then return end
+        seen[name] = true
+        local hash = joaat(name)
+        if not done[name] and IsModelInCdimage(hash) and IsModelAVehicle(hash) then need[#need + 1] = name end
+    end
+    for _, name in ipairs(r.names or {}) do add(name) end
+    local ok, all = pcall(GetAllVehicleModels)
+    if ok and type(all) == 'table' then for _, name in ipairs(all) do add(name) end end
+    table.sort(need)
+    cb({ need = need, have = r.have or 0, address = r.address == true })
+end)
+
+RegisterNUICallback('carRetry', function(_, cb) cb({ ok = lib.callback.await('dps-studio:carRetry', false) == true }) end)
+
+RegisterNUICallback('carBooth', function(d, cb)
+    local list = type(d.models) == 'table' and d.models or {}
+    if #list == 0 then return cb({ ok = false, err = 'Every vehicle already has a picture' }) end
+    if GetResourceState('screencapture') ~= 'started' then return cb({ ok = false, err = 'The vehicle booth needs screencapture running' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        StudioC.CarBooth(list)
+        show('place')
+    end)
+end)
+
 RegisterNUICallback('pieces', function(_, cb)
     local room = StudioC.RoomHere()
     if not room then return cb({ ok = false, err = 'Go into a room first' }) end

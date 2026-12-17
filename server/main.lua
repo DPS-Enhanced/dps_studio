@@ -592,14 +592,16 @@ local function setHidden(src, model, reason)
 end
 
 -- One picture of the asking admin's game view, through screencapture (already on the server
--- for qs-housing). Returns a data URI of a 960 x 540 webp, or false.
-lib.callback.register('dps-studio:shoot', function(src)
+-- for qs-housing). Returns a data URI of a 960 x 540 webp (1920 x 1080 when `big`), or false.
+lib.callback.register('dps-studio:shoot', function(src, big)
     if not allowed(src) then return false end
     if GetResourceState('screencapture') ~= 'started' then return false end
     local p, settled = promise.new(), false
     local function settle(v) if not settled then settled = true; p:resolve(v) end end
+    local w, h = 960, 540
+    if big == true then w, h = 1920, 1080 end   -- the vehicle booth crops its shot, so it starts larger
     local ok = pcall(function()
-        exports.screencapture:serverCapture(src, { encoding = 'webp', maxWidth = 960, maxHeight = 540 }, settle)
+        exports.screencapture:serverCapture(src, { encoding = 'webp', maxWidth = w, maxHeight = h }, settle)
     end)
     if not ok then return false end
     SetTimeout(8000, function() settle(false) end)

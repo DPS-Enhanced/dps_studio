@@ -32,6 +32,10 @@ Inspect, and the photo booth at work:
 
 <img src="docs/screenshots/08-inspect.jpg" alt="The Inspect card for a shell" width="280"> <img src="docs/screenshots/13-photo-booth-art.jpg" alt="The photo booth taking a picture of a painting" width="340">
 
+Five pictures from the vehicle booth (December 2026, GTAV Enhanced), as saved, shown here on a dark page:
+
+![A car, a bus, an airport tug, a helicopter and a motorbike, each cut out with no background](docs/screenshots/14-vehicle-photos.jpg)
+
 ## Features
 
 Everything below is admin only (ACE `dps.entityselector`) unless it says "all players".
@@ -49,6 +53,14 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
 - All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room the clock and rain are paused for you only.
+
+**Vehicle photos (1.8.0)**
+- One button on the Place tab takes a cut-out picture of every vehicle the server has: the framework's list (`qbx_core`) plus every vehicle model the admin's game has loaded, so add-on packs are covered. A vehicle whose pack is not running is left out and shows up again when the pack is back.
+- The first run does 5 vehicles as a check. After that the button does all that are left. **Backspace** stops a run; the button carries on where it stopped.
+- Each vehicle gets one of 12 showroom paints, always the same one for the same model.
+- How it is cut out: the vehicle hangs in the sky in front of a flat pink sheet. One shot with it, one without, and only what changed is kept. The outline is pulled in a pixel and any of the sheet's pink is cleaned off, also where it shows through glass. The vehicle is then centred in a 960 x 540 webp with a see-through background.
+- Pictures are saved on your own server, in `photos/vehicles/<model>.webp`, and handed out from your own web address (see Configuration).
+- Other scripts get a picture with the `getImages({ 'adder', 'sultan' })` export (a table of model to address) or `VehiclePhoto('adder')`, called on Studio's folder name. Studio also provides the name `jg-vehiclestudio`, so a script that asks that resource for `getImages` is answered by Studio.
 
 **Looks and furniture**
 - Every room holds saved looks (named sets of furniture). Make a new look (blank or a copy), rename, switch or delete it.
@@ -95,7 +107,8 @@ Used by the code, needed for the matching feature:
 - `screencapture` (photo booth and `/mapflyover`)
 - `bob74_ipl` (interior rooms and interior styles)
 - A weather sync resource that answers `qb-weathersync:client:DisableSync` and `qb-weathersync:client:EnableSync` (used to hold the clock inside rooms, the booth and the flyover)
-- A Fivemanage image key for the photo booth (see Configuration)
+- A Fivemanage image key for the furniture photo booth (see Configuration)
+- A web server that serves the `photos` folder, for vehicle photos (see Configuration)
 
 The Doors tab button runs `/doorlock`. The panel's fleet button runs `/fleet`. Those commands come from other resources.
 
@@ -143,6 +156,12 @@ Each of these is optional except `ox_lib` and `oxmysql`. A missing one switches 
 feature and nothing else.
 
 ## Recent changes
+
+December 2026, version 1.8.0:
+
+- **Vehicle photos.** A cut-out picture of every vehicle, taken in game, saved on the server and served from its own address. It replaces jg-vehiclestudio, whose own capture returns a blank frame on GTAV Enhanced.
+- **`getImages` and `VehiclePhoto` exports.** Studio provides `jg-vehiclestudio`, so scripts that ask that resource for pictures get these.
+- **Pictures asked for twice.** On GTAV Enhanced `screencapture` (with `protocol 'nui'`) answered each request with the frame from the request before it. The vehicle booth asks twice with the scene held still and uses the second answer.
 
 December 2026, for the DPS server on GTAV Enhanced:
 
@@ -255,10 +274,15 @@ its own. The ones marked "pairs with" do more when both are running.
    ```
    set dps:fivemanage_image "your_key"
    ```
-7. Start the server. The tables are created on first start.
+7. Optional, for vehicle photos: serve the resource's `photos` folder from a web address and set that address in `server.cfg`. The pictures are then at `<address>/vehicles/<model>.webp`.
+   ```
+   set dps:photo_base "https://your.address/img"
+   ```
+   The web server must be able to read the folder. If it cannot read inside your resources directory, make `photos` a link to a folder it can read, and keep that link when you update the resource.
+8. Start the server. The tables are created on first start.
 
 **SQL tables** (created automatically with `CREATE TABLE IF NOT EXISTS`):
-`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`.
+`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_carphotos`.
 
 It also reads `ox_doorlock` (the ox_doorlock table must exist).
 
@@ -283,7 +307,10 @@ There is no config file. These values are at the top of the files. Change them i
 | `client/panel.lua` | `BASE` | `vec3(-2200, -4200, 1100)` | Sky spot used for shell previews. |
 
 Other settings:
-- Convar `dps:fivemanage_image`: Fivemanage key for photo uploads. Default empty.
+- Convar `dps:fivemanage_image`: Fivemanage key for furniture photo uploads. Default empty.
+- Convar `dps:photo_base`: the web address that serves the `photos` folder. Default empty. Without it the vehicle button says so and `getImages` returns nothing.
+- Convar `dps:log`: when `1`, a vehicle whose cut comes out empty also leaves its plain shot in `photos/debug/`.
+- `client/carbooth.lua`: `PAINTS` (the 12 paints), `FOV` (22), `SPOT` (the sky spot). Do not add a paint close to the sheet's pink (255, 0, 255): it would be cleaned off.
 - `flyover/targets.json`: list of map packs for `/mapflyover`. Each entry has `name`, `x`, `y`, `z`, `h` (camera height) and `n`.
 - Door limits in the code: door name 1 to 40 characters, auto lock up to 3600 seconds, range 1.0 to 10.0.
 - Room names: letters, numbers, `-` or `_`, up to 32. Door words 1 to 40 characters. Look names 1 to 30.
@@ -322,6 +349,8 @@ Page Up and F3 do nothing while you are placing or walking a shell.
 - **"That shell is not in the housing list."** The shell is not in qs-housing `Config.Shells`.
 - **"The photo booth needs screencapture running" / "The map flyover needs screencapture running".** Start `screencapture` before `dps-studio`.
 - **"No Fivemanage key on the server".** Set the `dps:fivemanage_image` convar.
+- **F8 line `[dps-studio] vehicle <model>: nothing in the cut`.** The two shots of that vehicle were the same. The line says if the vehicle was still there. The model is marked and skipped on later runs.
+- **Vehicle pictures are saved but do not show.** Open `<dps:photo_base>/vehicles/<model>.webp` in a browser. If it does not load, the web server cannot read the `photos` folder.
 - **"Upload failed (HTTP ...)"** or console line `photo upload for <model> failed`. Fivemanage refused the upload. Check the key.
 - **"Making doors needs the door permission (command.doorlock)" / "Removing doors needs the door permission (command.doorlock)".** Add `command.doorlock` to the admin group.
 - **"ox_doorlock did not save the door".** ox_doorlock is not running or did not save the new door within 3 seconds.
