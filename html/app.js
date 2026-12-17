@@ -538,14 +538,41 @@
           }
           if (!id || sizes[id] < big / 10) v = 0;
         }
-        px[i * 4 + 3] = v;
+        al[i] = v;
+      }
+      // The sheet's colour bleeds into the vehicle's outline. Two steps take it off: the outline
+      // is pulled in by one pixel, and the pixels next to the new outline lose any of the
+      // sheet's pink (red and blue both well above green).
+      const fin = new Uint8ClampedArray(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        let m = al[i];
+        if (m > 0) for (let dy = -1; dy <= 1 && m > 0; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          const n = (xx < 0 || yy < 0 || xx >= W || yy >= H) ? 0 : al[yy * W + xx];
+          if (n < m) m = n;
+        }
+        fin[i] = m;
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, v = fin[i], o = i * 4;
+        px[o + 3] = v;
+        if (v === 0) continue;
+        let edge = false;
+        for (let dy = -3; dy <= 3 && !edge; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H || fin[yy * W + xx] === 0) { edge = true; break; }
+        }
+        if (edge) {
+          const spill = Math.min(px[o], px[o + 2]) - px[o + 1];
+          if (spill > 12) { px[o] -= spill; px[o + 2] -= spill; }
+        }
         if (v > 128) {
           kept++;
-          const x = i % W, y = (i - x) / W;
           if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
         }
       }
-      if (big / (W * H) < 0.004 || x1 <= x0 || y1 <= y0) { post('carCropDone', { model, empty: true }); return; }
+      if (big / (W * H) < 0.004 || x1 <= x0 || y1 <= y0) { post('carCropDone', { model, empty: true, why: `biggest patch ${big} px of ${W * H}, ${sizes.length - 1} patches, shots ${a.width}x${a.height} and ${b.width}x${b.height}` }); return; }
       A.g.putImageData(A.im, 0, 0);
       // The vehicle wherever it sat in the shot, moved to the middle of a 960 x 540 picture and
       // sized to fill it, so every vehicle sits the same way in a list.

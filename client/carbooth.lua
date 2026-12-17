@@ -34,6 +34,7 @@ local cropWait, saveWait
 
 RegisterNUICallback('carCropDone', function(d, cb)
     if cropWait and d and d.model == cropWait.model then
+        if d.empty == true and d.why then print(('[dps-studio] vehicle %s: cut found %s'):format(d.model, tostring(d.why))) end
         cropWait.settle(d.empty == true and 'empty' or type(d.b64) == 'string' and d.b64 or false)
     end
     cb({ ok = true })
@@ -211,6 +212,12 @@ function StudioC.CarBooth(models)
                     local bare = shoot()
                     b64 = type(data) == 'string' and data:find('^data:image') and type(bare) == 'string' and bare:find('^data:image') and crop(model, data, bare)
                     if b64 ~= 'empty' then break end
+                    if try == 1 and type(data) == 'string' then
+                        local there = DoesEntityExist(veh)
+                        print(('[dps-studio] vehicle %s: first try empty. Still there: %s, moved %.1f m, alpha %s, shot %d chars'):format(model,
+                            tostring(there), there and #(GetEntityCoords(veh) - SPOT) or -1.0, tostring(there and GetEntityAlpha(veh)), #data))
+                        TriggerLatentServerEvent('dps-studio:carRaw', 400000, model .. '-try1', data)
+                    end
                 end
                 if b64 == 'empty' then
                     local there = DoesEntityExist(veh)
