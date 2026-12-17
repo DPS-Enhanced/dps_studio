@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'Del Perro Sands'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors and history on one panel.'
-version '1.7.0'
+version '1.8.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -22,6 +22,7 @@ client_scripts {
     'client/inspect.lua',
     'client/mark.lua',
     'client/booth.lua',
+    'client/carbooth.lua',
     'client/flyover.lua',
     'client/ipl.lua',
     'client/doors.lua',
@@ -34,6 +35,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/main.lua',
     'server/flyover.lua',
+    'server/carphotos.lua',
     'server/crowds.lua',
 }
 
@@ -41,3 +43,5 @@ ui_page 'html/index.html'
 files { 'html/index.html', 'html/style.css', 'html/dps-look.css', 'html/app.js', 'html/library.json', 'html/dps-logo.svg' }
 
 dependencies { 'ox_lib', 'oxmysql' }
+
+provide 'jg-vehiclestudio'   -- vehicle photos: scripts that ask jg-vehiclestudio for getImages get Studio's

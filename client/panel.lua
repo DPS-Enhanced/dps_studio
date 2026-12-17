@@ -677,6 +677,22 @@ RegisterNUICallback('booth', function(d, cb)
     end)
 end)
 
+RegisterNUICallback('carList', function(_, cb) cb(lib.callback.await('dps-studio:carList', false) or {}) end)
+
+RegisterNUICallback('carRetry', function(_, cb) cb({ ok = lib.callback.await('dps-studio:carRetry', false) == true }) end)
+
+RegisterNUICallback('carBooth', function(d, cb)
+    local list = type(d.models) == 'table' and d.models or {}
+    if #list == 0 then return cb({ ok = false, err = 'Every vehicle already has a picture' }) end
+    if GetResourceState('screencapture') ~= 'started' then return cb({ ok = false, err = 'The vehicle booth needs screencapture running' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        StudioC.CarBooth(list)
+        show('place')
+    end)
+end)
+
 RegisterNUICallback('pieces', function(_, cb)
     local room = StudioC.RoomHere()
     if not room then return cb({ ok = false, err = 'Go into a room first' }) end

@@ -24,7 +24,7 @@
 
   const S = { tab: 'rooms', boot: null, rooms: [], spots: [], portals: [], hist: [], scans: [], here: null, pick: null,
               items: [], sel: -1, open: false, chip: { place: 'all', lib: 'lighting', shells: 'all', spots: 'all' }, q: {}, shellTimer: null, shown: false, pv: null,
-              src: 'decorate', lib: null, bad: new Set(), more: 0, pieces: [], thumbs: {}, hidden: {}, showHidden: false,
+              src: 'decorate', lib: null, bad: new Set(), more: 0, pieces: [], thumbs: {}, hidden: {}, showHidden: false, cars: null,
               shellSrc: 'shells', ipls: null, iplStyle: {}, styling: null, doors: [], pickers: null, acc: {} };
   const iplLabel = (exp) => { if (/^at:/.test(exp || '')) return 'a place in the world (' + exp.slice(3) + ')'; const e = (S.ipls || []).find((x) => x.export === exp); return e ? e.label : exp; };
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};   // an empty Lua table arrives as []
@@ -326,7 +326,7 @@
     if (t === 'rooms') h = `<span class="grow">${S.rooms.length} rooms. A room is a door, a shell and saved looks of furniture.</span><button class="btn pri" data-a="newRoom">New room at my spot <kbd>N</kbd></button>`;
     else if (t === 'place') {
       const r = roomByName(S.here);
-      h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + boothButton();
+      h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
       : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>`;
@@ -464,6 +464,55 @@
     if (!S.lib) return '';
     const need = boothList().length;
     return need ? `<button class="btn pri" data-a="booth"><i class="fa-solid fa-camera"></i>&nbsp;Take photos · ${need.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every piece has a photo</span>';
+  }
+  // vehicles the server knows that still have no picture (the vehicle booth, client/carbooth.lua)
+  function carButton() {
+    if (!S.cars) return '';
+    const need = S.cars.need.length;
+    if (!S.cars.address) return '<span class="badge">Vehicle photos: no picture address set</span>';
+    return need ? `<button class="btn" data-a="carBooth"><i class="fa-solid fa-car-side"></i>&nbsp;Vehicle photos · ${need.toLocaleString('en-US')} to go</button>` : `<span class="badge on">${S.cars.have.toLocaleString('en-US')} vehicle photos</span>`;
+  }
+  function loadCars() { return post('carList').then((c) => { S.cars = (c && Array.isArray(c.need)) ? { need: c.need, have: Number(c.have) || 0, address: c.address === true } : (c && c.have !== undefined ? { need: [], have: Number(c.have) || 0, address: c.address === true } : null); if (S.shown && S.tab === 'place') render(true); }); }
+  // The vehicle booth's cut: the whole 16:9 frame, with and without the vehicle. The same rule as
+  // the furniture cut (what changed is the vehicle), kept at full frame size with a clear background.
+  function carShot(model, dataUri, bareUri) {
+    const W = 960, H = 540;
+    const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+    const draw = (img) => {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
+      return { c, g, im: g.getImageData(0, 0, W, H) };
+    };
+    Promise.all([load(dataUri), load(bareUri)]).then(([a, b]) => {
+      const A = draw(a), B = draw(b), px = A.im.data, bare = B.im.data, gain = [1, 1, 1];
+      for (let k = 0; k < 3; k++) {   // match the bare shot's brightness to the first, from the frame's edge
+        const r = [];
+        for (let x = 0; x < W; x += 2) for (const y of [0, 1, H - 2, H - 1]) { const o = (y * W + x) * 4; r.push((px[o + k] + 4) / (bare[o + k] + 4)); }
+        for (let y = 0; y < H; y += 2) for (const x of [0, 1, W - 2, W - 1]) { const o = (y * W + x) * 4; r.push((px[o + k] + 4) / (bare[o + k] + 4)); }
+        r.sort((p, q) => p - q); gain[k] = r[r.length >> 1];
+      }
+      const al = new Uint8ClampedArray(W * H);
+      for (let i = 0, o = 0; i < W * H; i++, o += 4) {
+        const d = Math.abs(px[o] - bare[o] * gain[0]) + Math.abs(px[o + 1] - bare[o + 1] * gain[1]) + Math.abs(px[o + 2] - bare[o + 2] * gain[2]);
+        al[i] = Math.max(0, Math.min(255, (d - 34) * 6));
+      }
+      let kept = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        let v = al[i];
+        if (v > 0) {   // a speck with no solid neighbours is noise, not the vehicle
+          let n = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < H && xx >= 0 && xx < W && al[yy * W + xx] > 128) n++; }
+          if (n < 3) v = 0;
+        }
+        px[i * 4 + 3] = v;
+        if (v > 128) kept++;
+      }
+      if (kept / (W * H) < 0.004) { post('carCropDone', { model, empty: true }); return; }
+      A.g.putImageData(A.im, 0, 0);
+      const out = A.c.toDataURL('image/webp', 0.86);
+      post('carCropDone', { model, b64: out.slice(out.indexOf(',') + 1) });
+    }, () => post('carCropDone', { model, b64: false }));
   }
   function hiddenButton() {
     const n = Object.keys(S.hidden).length;
@@ -776,6 +825,17 @@
         if (!await confirmBox('Photo booth', text, 'Start')) return;
         post('booth', { models: list }).then((r) => result(r)); return;
       }
+      case 'carBooth': {
+        if (!S.cars || !S.cars.need.length) return;
+        const first = S.cars.have === 0;
+        const list = first ? S.cars.need.slice(0, 5) : S.cars.need;   // first run is a test of five
+        const mins = Math.ceil(list.length * 4 / 60);
+        const text = first
+          ? 'First run: 5 vehicles as a test, under a minute. Then look at their pictures. If they look right, press Vehicle photos again for the rest.'
+          : `${list.length.toLocaleString('en-US')} vehicles still need a picture, about ${mins} minutes. The panel closes and the booth runs on its own. Leave the game running. Backspace stops it, and it carries on next time.`;
+        if (!await confirmBox('Vehicle booth', text, 'Start')) return;
+        post('carBooth', { models: list }).then((r) => result(r)); return;
+      }
       case 'hide': if (it && it.lib) post('hide', { model: it.object, on: true }).then((r) => { if (result(r, 'Hidden from Place for every admin')) { S.hidden[it.object] = 'hand'; render(true); } }); return;
       case 'unhide': if (it && it.lib) post('hide', { model: it.object, on: false }).then((r) => { if (result(r, 'Back in Place')) { delete S.hidden[it.object]; render(true); } }); return;
       case 'toggleHidden': S.showHidden = !S.showHidden; S.sel = -1; S.open = false; render(true); return;
@@ -997,6 +1057,7 @@
         }
         S.pv = m.previewing || null;
         loadThumbs();
+        loadCars();
         if (!S.ipls) post('ipls').then((r) => {
           S.ipls = Array.isArray(r) ? r : (r && Array.isArray(r.list) ? r.list : []);
           S.iplTotal = r && typeof r.total === 'number' ? r.total : S.ipls.length;
@@ -1024,6 +1085,7 @@
           .then(() => { setTab(m.tab || store('dps-studio-tab', 'rooms')); list.focus(); });
         break;
       case 'crop': if (m.model && m.data && m.bare) cropShot(m.model, m.data, m.bare); break;
+      case 'carCrop': if (m.model && m.data && m.bare) carShot(m.model, m.data, m.bare); break;
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;
       case 'hide': S.shown = false; clearTimeout(S.shellTimer); closeModal(); app.hidden = true; stage.hidden = true; break;
       case 'keys': showKeys(m); break;

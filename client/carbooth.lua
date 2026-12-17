@@ -1,0 +1,226 @@
+-- CLIENT (admin). The vehicle photo booth: one picture of every vehicle the server knows.
+-- Each vehicle is set up alone high over the sea at midday, painted one of the showroom colours
+-- below (picked from its name, so a vehicle keeps its colour from run to run), framed from the
+-- front at the usual sales angle, and taken twice by screencapture: once with the vehicle, once
+-- without it. The Studio page keeps only what changed between the two shots and the server files
+-- the picture on our own image address. Backspace stops; the next run carries on from the
+-- vehicles that still have no picture.
+
+StudioC = StudioC or {}
+
+local SPOT = vec3(-2650.0, -4650.0, 1250.0)   -- clear sky over the sea, the same spot the furniture booth uses
+local FOV = 22.0
+local HEADING = 0.0
+
+-- Showroom paints. No blues and no pale greys: the cut works on the difference from the sky.
+local PAINTS = {
+    { 13, 17, 22 },     -- black
+    { 172, 20, 24 },    -- red
+    { 255, 140, 60 },   -- orange
+    { 236, 190, 40 },   -- yellow
+    { 34, 96, 52 },     -- green
+    { 96, 22, 40 },     -- wine
+    { 240, 236, 226 },  -- cream white
+    { 70, 46, 28 },     -- brown
+    { 150, 152, 150 },  -- silver
+    { 60, 62, 66 },     -- graphite
+    { 118, 40, 130 },   -- purple
+    { 196, 128, 76 },   -- bronze
+}
+
+local running, stopAsked = false, false
+local backSpot
+local cropWait, saveWait
+
+RegisterNUICallback('carCropDone', function(d, cb)
+    if cropWait and d and d.model == cropWait.model then
+        cropWait.settle(d.empty == true and 'empty' or type(d.b64) == 'string' and d.b64 or false)
+    end
+    cb({ ok = true })
+end)
+
+RegisterNetEvent('dps-studio:carSaved', function(model, ok, err)
+    if saveWait and saveWait.model == model then saveWait.settle({ ok = ok == true, err = err }) end
+end)
+
+local function shoot()
+    SendNUIMessage({ action = 'keys' })   -- nothing of ours on screen while the picture is taken
+    Wait(0)
+    return lib.callback.await('dps-studio:shoot', false)
+end
+
+local function crop(model, dataUri, bareUri)
+    local p, settled = promise.new(), false
+    local function settle(v) if not settled then settled = true; p:resolve(v) end end
+    cropWait = { model = model, settle = settle }
+    SendNUIMessage({ action = 'carCrop', model = model, data = dataUri, bare = bareUri })
+    SetTimeout(8000, function() settle(false) end)
+    local b64 = Citizen.Await(p)
+    cropWait = nil
+    return b64
+end
+
+-- A full picture is too big for an ordinary event, so it goes as a latent one and the server
+-- answers when it has filed it.
+local function save(model, b64)
+    local p, settled = promise.new(), false
+    local function settle(v) if not settled then settled = true; p:resolve(v) end end
+    saveWait = { model = model, settle = settle }
+    TriggerLatentServerEvent('dps-studio:carSave', 400000, model, b64)
+    SetTimeout(30000, function() settle({ ok = false, err = 'no answer from the server in 30 s' }) end)
+    local r = Citizen.Await(p)
+    saveWait = nil
+    return r.ok, r.err
+end
+
+local function paintFor(model)
+    return PAINTS[(joaat(model) % #PAINTS) + 1]
+end
+
+local function dress(veh, model)
+    local c = paintFor(model)
+    SetVehicleModKit(veh, 0)
+    SetVehicleCustomPrimaryColour(veh, c[1], c[2], c[3])
+    SetVehicleCustomSecondaryColour(veh, c[1], c[2], c[3])
+    SetVehicleExtraColours(veh, 0, 156)
+    SetVehicleDirtLevel(veh, 0.0)
+    SetVehicleNumberPlateText(veh, 'DPS')
+    SetVehicleEngineOn(veh, false, true, true)
+    SetVehicleLights(veh, 1)
+    SetVehicleDoorsLocked(veh, 2)
+end
+
+local function frame(cam, veh, hash)
+    local mn, mx = GetModelDimensions(hash)
+    local centre = GetOffsetFromEntityInWorldCoords(veh, (mn.x + mx.x) / 2, (mn.y + mx.y) / 2, (mn.z + mx.z) / 2)
+    local size = math.max(1.0, #(mx - mn))
+    local dist = (size / 2) / math.tan(math.rad(FOV / 2)) / 0.86
+    -- a vehicle's nose faces +Y: the camera sits ahead of it, off to one side and a little above
+    local dir = vec3(-math.sin(math.rad(38.0)), math.cos(math.rad(38.0)), 0.20)
+    dir = dir / #dir
+    local pos = centre + dir * dist
+    SetCamCoord(cam, pos.x, pos.y, pos.z)
+    PointCamAtCoord(cam, centre.x, centre.y, centre.z)
+    SetCamFov(cam, FOV)
+end
+
+---models: list of vehicle model names still without a picture.
+function StudioC.CarBooth(models)
+    if running or type(models) ~= 'table' or #models == 0 then return end
+    if GetResourceState('screencapture') ~= 'started' then
+        return lib.notify({ type = 'error', description = 'The vehicle booth needs screencapture running' })
+    end
+    running, stopAsked = true, false
+    StudioC.SetBusy(true)
+    local ped = cache.ped
+    local back = GetEntityCoords(ped)
+    local backH = GetEntityHeading(ped)
+    backSpot = back
+    local wasGod = GetPlayerInvincible(cache.playerId) or not GetEntityCanBeDamaged(ped)
+    SetEntityInvincible(ped, true)
+    FreezeEntityPosition(ped, true)
+    SetEntityVisible(ped, false, false)
+    SetEntityCollision(ped, false, false)
+    SetEntityCoords(ped, SPOT.x, SPOT.y, SPOT.z - 40.0, false, false, false, false)
+    TriggerEvent('qb-weathersync:client:DisableSync', 12)
+    NetworkOverrideClockTime(12, 0, 0)
+    SetRainLevel(0.0)
+    DisplayRadar(false)
+    local cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', SPOT.x, SPOT.y + 8.0, SPOT.z, 0.0, 0.0, 0.0, FOV, false, 0)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, false, 0, true, true)
+
+    CreateThread(function()   -- every frame while running: no HUD, Backspace stops
+        while running do
+            HideHudAndRadarThisFrame()
+            DisableControlAction(0, 194, true); DisableControlAction(0, 177, true); DisableControlAction(0, 200, true)
+            DisableControlAction(0, 199, true); DisableControlAction(0, 322, true)
+            if IsDisabledControlJustPressed(0, 194) or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then stopAsked = true end
+            Wait(0)
+        end
+    end)
+
+    local done, failed, skipped, total = 0, 0, 0, #models
+    local started = GetGameTimer()
+    for i, model in ipairs(models) do
+        if stopAsked then break end
+        local left = ''
+        if done > 3 then
+            local per = (GetGameTimer() - started) / (done + failed + skipped)
+            left = (' · about %d min left'):format(math.ceil(per * (total - i) / 60000))
+        end
+        SendNUIMessage({ action = 'keys', title = ('Vehicle booth · %d of %d%s'):format(i, total, left),
+            keys = { { 'Backspace', 'stop (it carries on next time)' } } })
+        local hash = joaat(model)
+        local ok = IsModelInCdimage(hash) and IsModelAVehicle(hash) and pcall(lib.requestModel, hash, 15000)
+        if ok then
+            local veh = CreateVehicle(hash, SPOT.x, SPOT.y, SPOT.z, HEADING, false, false)
+            if veh and veh ~= 0 then
+                SetEntityCollision(veh, false, false)
+                FreezeEntityPosition(veh, true)
+                SetEntityCoordsNoOffset(veh, SPOT.x, SPOT.y, SPOT.z, false, false, false)
+                SetEntityHeading(veh, HEADING)
+                dress(veh, model)
+                frame(cam, veh, hash)
+                Wait(900)   -- let the body, the paint and the textures arrive at full quality
+                local data = shoot()
+                SetEntityVisible(veh, false, false)   -- the same view without the vehicle, for the cut
+                Wait(200)
+                local bare = shoot()
+                local b64 = type(data) == 'string' and data:find('^data:image') and type(bare) == 'string' and bare:find('^data:image') and crop(model, data, bare)
+                if b64 == 'empty' then
+                    lib.callback.await('dps-studio:carSkip', false, model, 'empty')
+                    skipped = skipped + 1
+                    print(('[dps-studio] vehicle %s: nothing in the frame, skipped'):format(model))
+                elseif b64 then
+                    local saved, err = save(model, b64)
+                    if saved then done = done + 1 else failed = failed + 1; print(('[dps-studio] vehicle %s: %s'):format(model, tostring(err))) end
+                else
+                    failed = failed + 1
+                    print(('[dps-studio] vehicle %s: no picture (the shot or the cut did not come back)'):format(model))
+                end
+                DeleteEntity(veh)
+            else
+                lib.callback.await('dps-studio:carSkip', false, model, 'failed')
+                skipped = skipped + 1
+                print(('[dps-studio] vehicle %s: could not be created, skipped'):format(model))
+            end
+            SetModelAsNoLongerNeeded(hash)
+        else
+            lib.callback.await('dps-studio:carSkip', false, model, 'failed')
+            skipped = skipped + 1
+            print(('[dps-studio] vehicle %s: will not load, skipped'):format(model))
+        end
+    end
+
+    running = false
+    SendNUIMessage({ action = 'keys' })
+    RenderScriptCams(false, false, 0, true, true)
+    DestroyCam(cam, false)
+    DisplayRadar(true)
+    TriggerEvent('qb-weathersync:client:EnableSync', 12)
+    SetEntityCollision(ped, true, true)
+    RequestCollisionAtCoord(back.x, back.y, back.z)
+    SetEntityCoords(ped, back.x, back.y, back.z, false, false, false, false)
+    SetEntityHeading(ped, backH)
+    SetEntityVisible(ped, true, false)
+    local t = GetGameTimer() + 4000
+    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
+    FreezeEntityPosition(ped, false)
+    if not wasGod then SetEntityInvincible(ped, false) end
+    StudioC.SetBusy(false)
+    lib.notify({ type = 'success', description = ('Vehicle booth: %d pictures saved%s%s%s'):format(done,
+        skipped > 0 and (', ' .. skipped .. ' would not load or showed nothing') or '',
+        failed > 0 and (', ' .. failed .. ' not saved') or '', stopAsked and '. Stopped, it carries on next time.' or '.') })
+end
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() or not running then return end
+    running = false
+    RenderScriptCams(false, false, 0, true, true)
+    DisplayRadar(true)
+    if backSpot then SetEntityCoords(cache.ped, backSpot.x, backSpot.y, backSpot.z, false, false, false, false) end
+    FreezeEntityPosition(cache.ped, false)
+    SetEntityVisible(cache.ped, true, false)
+    SetEntityCollision(cache.ped, true, true)
+end)
