@@ -189,6 +189,7 @@ function StudioC.CarBooth(models)
         SendNUIMessage({ action = 'keys', title = ('Vehicle booth · %d of %d%s'):format(i, total, left),
             keys = { { 'Backspace', 'stop (it carries on next time)' } } })
         local hash = joaat(model)
+        lib.callback.await('dps-studio:carStart', false, model)   -- crash skip: the server knows which one is up
         local ok = IsModelInCdimage(hash) and IsModelAVehicle(hash) and pcall(lib.requestModel, hash, 15000)
         if ok then
             local veh = CreateVehicle(hash, SPOT.x, SPOT.y, SPOT.z, HEADING, false, false)
@@ -259,6 +260,12 @@ function StudioC.CarBooth(models)
 
     running = false
     pinned, backdrop = nil, nil
+    lib.callback.await('dps-studio:carStart', false, false)   -- run over: no vehicle is up
+    local left = lib.callback.await('dps-studio:carSkipped', false)
+    if type(left) == 'table' and #left > 0 then
+        print(('[dps-studio] vehicles left out so far: %d'):format(#left))
+        for _, s in ipairs(left) do print(('[dps-studio]   %s (%s)'):format(s.model, s.why)) end
+    end
     SendNUIMessage({ action = 'keys' })
     RenderScriptCams(false, false, 0, true, true)
     DestroyCam(cam, false)

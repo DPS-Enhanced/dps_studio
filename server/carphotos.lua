@@ -10,7 +10,8 @@ local DIR = 'photos/vehicles/'
 local MAX_B64 = 600000
 
 local photos = {}    -- model -> version (unix time the picture was filed)
-local skipped = {}   -- model -> 'empty' or 'failed'
+local skipped = {}   -- model -> 'empty', 'failed' or 'crashed'
+local trying = {}    -- player -> the model their booth is on right now
 local loaded = false
 
 local function allowed(src) return src and IsPlayerAceAllowed(src, ACE) end
@@ -58,6 +59,8 @@ CreateThread(function()
         version INT NOT NULL DEFAULT 0,
         at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (model))]])
+    -- A vehicle still marked as being tried was on screen when the server went down.
+    MySQL.query.await("UPDATE dps_studio_carphotos SET state = 'crashed' WHERE state = 'trying'")
     local n, s = 0, 0
     for _, row in ipairs(MySQL.query.await('SELECT model, state, version FROM dps_studio_carphotos') or {}) do
         if row.state == 'ok' then photos[row.model] = row.version; n = n + 1 else skipped[row.model] = row.state; s = s + 1 end
@@ -86,6 +89,46 @@ lib.callback.register('dps-studio:carSkip', function(src, model, why)
     skipped[model] = why
     MySQL.query.await('INSERT INTO dps_studio_carphotos (model, state, version) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE state = VALUES(state), version = 0', { model, why })
     return true
+end)
+
+-- Crash skip. The booth names each vehicle before it loads it, and names nothing (false) when
+-- its run ends. A player who leaves the server while a vehicle is named was most likely taken
+-- out by that vehicle's model, so it is marked 'crashed' and later runs leave it alone.
+local function settle(src)
+    local was = trying[src]
+    trying[src] = nil
+    if was and not photos[was] and not skipped[was] then
+        MySQL.query.await("DELETE FROM dps_studio_carphotos WHERE model = ? AND state = 'trying'", { was })
+    end
+end
+
+lib.callback.register('dps-studio:carStart', function(src, model)
+    if not allowed(src) then return false end
+    settle(src)
+    if not valid(model) or photos[model] then return true end
+    trying[src] = model
+    MySQL.query.await("INSERT INTO dps_studio_carphotos (model, state, version) VALUES (?, 'trying', 0) ON DUPLICATE KEY UPDATE state = 'trying', version = 0", { model })
+    return true
+end)
+
+AddEventHandler('playerDropped', function(reason)
+    local src = source
+    local model = trying[src]
+    if not model then return end
+    trying[src] = nil
+    if photos[model] or skipped[model] then return end
+    skipped[model] = 'crashed'
+    MySQL.query.await("INSERT INTO dps_studio_carphotos (model, state, version) VALUES (?, 'crashed', 0) ON DUPLICATE KEY UPDATE state = 'crashed', version = 0", { model })
+    lib.print.warn(('vehicle photo %s: the admin left the server while it was on screen (%s). Marked crashed and skipped.'):format(model, tostring(reason)))
+end)
+
+---Vehicles a run left out, by reason, for the report at the end of a run.
+lib.callback.register('dps-studio:carSkipped', function(src)
+    if not allowed(src) then return nil end
+    local out = {}
+    for model, why in pairs(skipped) do out[#out + 1] = { model = model, why = why } end
+    table.sort(out, function(a, b) return a.model < b.model end)
+    return out
 end)
 
 -- Skipped vehicles get another try on the next run.
