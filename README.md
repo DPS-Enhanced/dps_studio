@@ -57,6 +57,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 **Vehicle photos (1.8.0)**
 - One button on the Place tab takes a cut-out picture of every vehicle the server has: the framework's list (`qbx_core`) plus every vehicle model the admin's game has loaded, so add-on packs are covered. A vehicle whose pack is not running is left out and shows up again when the pack is back.
 - The first run does 5 vehicles as a check. After that the button does all that are left. **Backspace** stops a run; the button carries on where it stopped.
+- **Crash skip.** The booth tells the server which vehicle is up before it loads it. If the admin's game goes down on that vehicle, it is marked `crashed` and later runs leave it out, so one bad model cannot stop the run twice. At the end of a run F8 lists every vehicle left out and why (`empty`, `failed`, `crashed`).
 - Each vehicle gets one of 12 showroom paints, always the same one for the same model.
 - How it is cut out: the vehicle hangs in the sky in front of a flat pink sheet. One shot with it, one without, and only what changed is kept. The outline is pulled in a pixel and any of the sheet's pink is cleaned off, also where it shows through glass. The vehicle is then centred in a 960 x 540 webp with a see-through background.
 - Pictures are saved on your own server, in `photos/vehicles/<model>.webp`, and handed out from your own web address (see Configuration).
