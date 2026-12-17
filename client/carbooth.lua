@@ -44,9 +44,14 @@ RegisterNetEvent('dps-studio:carSaved', function(model, ok, err)
     if saveWait and saveWait.model == model then saveWait.settle({ ok = ok == true, err = err }) end
 end)
 
+-- screencapture hands back the picture it grabbed on the request before this one (seen on
+-- GTAV Enhanced, December 2026: each shot showed the scene as it was at the earlier shot). So
+-- every picture is asked for twice with the scene held still, and the second answer is used.
 local function shoot()
     SendNUIMessage({ action = 'keys' })   -- nothing of ours on screen while the picture is taken
     Wait(0)
+    lib.callback.await('dps-studio:shoot', false, true)
+    Wait(50)
     return lib.callback.await('dps-studio:shoot', false, true)
 end
 
