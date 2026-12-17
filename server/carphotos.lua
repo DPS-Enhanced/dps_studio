@@ -112,6 +112,18 @@ RegisterNetEvent('dps-studio:carSave', function(model, b64)
     answer(true)
 end)
 
+-- With the log on (setr dps:log 1), the plain first shot of a vehicle the cut found nothing in
+-- is kept in photos/debug, so the reason can be seen.
+RegisterNetEvent('dps-studio:carRaw', function(model, dataUri)
+    local src = source
+    if GetConvarInt('dps:log', 0) ~= 1 or not allowed(src) then return end
+    if type(model) ~= 'string' or not models()[model] or type(dataUri) ~= 'string' or #dataUri > MAX_B64 then return end
+    local b64 = dataUri:match('^data:image/webp;base64,([%w%+/=]+)$')
+    if not b64 or #b64 % 4 ~= 0 then return end
+    local bytes = decode(b64)
+    SaveResourceFile(RES, 'photos/debug/' .. model .. '.webp', bytes, #bytes)
+end)
+
 ---Picture addresses for a list of vehicle spawn names. Vehicles without a picture are left out.
 ---@param codes string[]
 ---@return table<string, string>

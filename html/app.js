@@ -470,13 +470,14 @@
     if (!S.cars) return '';
     const need = S.cars.need.length;
     if (!S.cars.address) return '<span class="badge">Vehicle photos: no picture address set</span>';
-    return need ? `<button class="btn" data-a="carBooth"><i class="fa-solid fa-car-side"></i>&nbsp;Vehicle photos · ${need.toLocaleString('en-US')} to go</button>` : `<span class="badge on">${S.cars.have.toLocaleString('en-US')} vehicle photos</span>`;
+    return need ? `<button class="btn" data-a="carBooth"><i class="fa-solid fa-camera-retro"></i>&nbsp;Vehicle photos · ${need.toLocaleString('en-US')} to go</button>` : `<span class="badge on">${S.cars.have.toLocaleString('en-US')} vehicle photos</span>`;
   }
   function loadCars() { return post('carList').then((c) => { S.cars = (c && Array.isArray(c.need)) ? { need: c.need, have: Number(c.have) || 0, address: c.address === true } : (c && c.have !== undefined ? { need: [], have: Number(c.have) || 0, address: c.address === true } : null); if (S.shown && S.tab === 'place') render(true); }); }
   // The vehicle booth's cut: the whole 16:9 frame, with and without the vehicle. The same rule as
   // the furniture cut (what changed is the vehicle), kept at full frame size with a clear background.
   function carShot(model, dataUri, bareUri) {
-    const W = 960, H = 540;
+    const W = 1920, H = 1080;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
     const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
     const draw = (img) => {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -496,7 +497,6 @@
         const d = Math.abs(px[o] - bare[o] * gain[0]) + Math.abs(px[o + 1] - bare[o + 1] * gain[1]) + Math.abs(px[o + 2] - bare[o + 2] * gain[2]);
         al[i] = Math.max(0, Math.min(255, (d - 34) * 6));
       }
-      let kept = 0;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x;
         let v = al[i];
@@ -505,12 +505,56 @@
           for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < H && xx >= 0 && xx < W && al[yy * W + xx] > 128) n++; }
           if (n < 3) v = 0;
         }
-        px[i * 4 + 3] = v;
-        if (v > 128) kept++;
+        al[i] = v;
       }
-      if (kept / (W * H) < 0.004) { post('carCropDone', { model, empty: true }); return; }
+      // The sea far below glints differently in the two shots. Those are small separate patches;
+      // the vehicle is the big one. Keep the biggest patch and any at least a tenth of its size.
+      const lab = new Int32Array(W * H), sizes = [0], stack = [];
+      for (let s = 0; s < W * H; s++) {
+        if (al[s] <= 128 || lab[s]) continue;
+        const id = sizes.length; let n = 0; lab[s] = id; stack.push(s);
+        while (stack.length) {
+          const p = stack.pop(); n++;
+          const x = p % W, y = (p - x) / W;
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const xx = x + dx, yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+            const t = yy * W + xx;
+            if (al[t] > 128 && !lab[t]) { lab[t] = id; stack.push(t); }
+          }
+        }
+        sizes.push(n);
+      }
+      let big = 0;
+      for (let i = 1; i < sizes.length; i++) if (sizes[i] > big) big = sizes[i];
+      let kept = 0;
+      for (let i = 0; i < W * H; i++) {
+        let v = al[i];
+        if (v > 0) {
+          let id = lab[i];
+          if (!id) {   // a soft edge pixel: it belongs to a solid neighbour's patch
+            const x = i % W, y = (i - x) / W;
+            for (let dy = -2; dy <= 2 && !id; dy++) for (let dx = -2; dx <= 2 && !id; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) id = lab[yy * W + xx]; }
+          }
+          if (!id || sizes[id] < big / 10) v = 0;
+        }
+        px[i * 4 + 3] = v;
+        if (v > 128) {
+          kept++;
+          const x = i % W, y = (i - x) / W;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+      if (big / (W * H) < 0.004 || x1 <= x0 || y1 <= y0) { post('carCropDone', { model, empty: true }); return; }
       A.g.putImageData(A.im, 0, 0);
-      const out = A.c.toDataURL('image/webp', 0.86);
+      // The vehicle wherever it sat in the shot, moved to the middle of a 960 x 540 picture and
+      // sized to fill it, so every vehicle sits the same way in a list.
+      const OW = 960, OH = 540, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      const k = Math.min(OW * 0.92 / bw, OH * 0.88 / bh, 1.25);
+      const oc = document.createElement('canvas'); oc.width = OW; oc.height = OH;
+      const og = oc.getContext('2d'); og.imageSmoothingQuality = 'high';
+      og.drawImage(A.c, x0, y0, bw, bh, (OW - bw * k) / 2, (OH - bh * k) / 2, bw * k, bh * k);
+      const out = oc.toDataURL('image/webp', 0.86);
       post('carCropDone', { model, b64: out.slice(out.indexOf(',') + 1) });
     }, () => post('carCropDone', { model, b64: false }));
   }
