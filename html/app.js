@@ -563,9 +563,12 @@
           const xx = x + dx, yy = y + dy;
           if (xx < 0 || yy < 0 || xx >= W || yy >= H || fin[yy * W + xx] === 0) { edge = true; break; }
         }
-        if (edge) {
-          const spill = Math.min(px[o], px[o + 2]) - px[o + 1];
-          if (spill > 12) { px[o] -= spill; px[o + 2] -= spill; }
+        // Beside the outline any pink goes. Further in, only what is the sheet's own hue (red
+        // and blue near equal, green far below): the sheet seen through glass. No booth paint
+        // has that hue, so paint is left alone.
+        const spill = Math.min(px[o], px[o + 2]) - px[o + 1];
+        if (edge ? spill > 12 : (spill > 24 && Math.abs(px[o] - px[o + 2]) < 0.3 * Math.max(px[o], px[o + 2]))) {
+          px[o] -= spill; px[o + 2] -= spill;
         }
         if (v > 128) {
           kept++;

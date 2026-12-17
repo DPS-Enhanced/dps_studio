@@ -24,7 +24,7 @@ local PAINTS = {
     { 70, 46, 28 },     -- brown
     { 150, 152, 150 },  -- silver
     { 60, 62, 66 },     -- graphite
-    { 118, 40, 130 },   -- purple
+    { 24, 58, 128 },    -- blue (not purple: it is the backdrop sheet's hue and would be cleaned off)
     { 196, 128, 76 },   -- bronze
 }
 
