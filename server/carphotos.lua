@@ -173,7 +173,7 @@ end)
 ---Picture addresses for a list of vehicle spawn names. Vehicles without a picture are left out.
 ---@param codes string[]
 ---@return table<string, string>
-exports('getImages', function(codes)
+local function getImages(codes)
     local out = {}
     if type(codes) ~= 'table' then return out end
     for _, code in pairs(codes) do
@@ -182,6 +182,18 @@ exports('getImages', function(codes)
         if u then out[key] = u end
     end
     return out
+end
+
+exports('getImages', getImages)
+-- `provide 'jg-vehiclestudio'` makes that name count as started, but it does not carry exports.
+-- An export is looked up by this event name, so answering it here is what makes
+-- exports['jg-vehiclestudio']:getImages(...) reach Studio.
+AddEventHandler('__cfx_export_jg-vehiclestudio_getImages', function(setCB) setCB(getImages) end)
+
+-- The same list for a script that asks from the game side (client/carbooth.lua).
+lib.callback.register('dps-studio:carImages', function(_, codes)
+    if type(codes) ~= 'table' then return {} end
+    return getImages(codes)
 end)
 
 ---One vehicle's picture address, or nil.
