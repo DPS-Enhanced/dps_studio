@@ -287,6 +287,15 @@ function StudioC.CarBooth(models)
         failed > 0 and (', ' .. failed .. ' not saved') or '', stopAsked and '. Stopped, it carries on next time.' or '.') })
 end
 
+-- Picture addresses for scripts that ask from the game side, under Studio's own name and under
+-- jg-vehiclestudio (see server/carphotos.lua for why the event is needed).
+local function getImages(codes)
+    if type(codes) ~= 'table' then return {} end
+    return lib.callback.await('dps-studio:carImages', false, codes) or {}
+end
+exports('getImages', getImages)
+AddEventHandler('__cfx_export_jg-vehiclestudio_getImages', function(setCB) setCB(getImages) end)
+
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() or not running then return end
     running = false
