@@ -165,6 +165,9 @@ function StudioC.CarBooth(models)
     CreateThread(function()   -- every frame while running: no HUD, Backspace stops
         while running do
             HideHudAndRadarThisFrame()
+            -- Midday, set again every frame. Set once, a long run drifted into night as the
+            -- server's clock moved on (seen December 2026: pictures taken in the dark).
+            NetworkOverrideClockTime(12, 0, 0)
             drawBackdrop()
             if pinned and DoesEntityExist(pinned) then
                 SetEntityCoordsNoOffset(pinned, SPOT.x, SPOT.y, SPOT.z, false, false, false)
@@ -271,6 +274,7 @@ function StudioC.CarBooth(models)
     DestroyCam(cam, false)
     DisplayHud(true)
     DisplayRadar(true)
+    NetworkClearClockTimeOverride()
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
     SetEntityCollision(ped, true, true)
     RequestCollisionAtCoord(back.x, back.y, back.z)
