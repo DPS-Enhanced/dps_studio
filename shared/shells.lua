@@ -39,11 +39,12 @@ StudioPacks = {
         'cozy_shell_u', 'fury_shell04', 'fury_shell06', 'jap_shell_f', 'jap_shell_u', 'loft_shell',
         'midshell1_u', 'midshell2_u', 'skyview_shell_f', 'skyview_shell_u', 'starter_shell_u',
     },
+    -- the same 16 models ship inside dps_housing (listed below); whichever resource is started offers them
     ['K4MB1-StarterShells'] = {
-        'k4_container_shell', 'k4_garage6_shell', 'k4_hotel4_furn', 'k4_house11_shell', 'k4_house3_shell',
-        'k4_house4_furn', 'k4_lester1_shell', 'k4_michael_shell', 'k4_modern9_shell', 'k4_motel2_furn',
-        'k4_office6_shell', 'k4_ranch1_shell', 'k4_shell_medium1', 'k4_store1_shell', 'k4_trailer1_shell',
-        'k4_trevor1_shell', 'k4_v16low1_shell', 'k4_v16mid1_shell', 'k4_warehouse1_shell', 'k4_warehouse4_shell',
+        -- left out, it crashes the Enhanced game when built (8 Dec 2026): furnitured_midapart
+        'container_shell', 'modernhotel_shell', 'shell_frankaunt', 'shell_garagem',
+        'shell_lester', 'shell_michael', 'shell_office1', 'shell_ranch', 'shell_store1', 'shell_trailer',
+        'shell_trevor', 'shell_v16low', 'shell_v16mid', 'shell_warehouse1', 'standardmotel_shell',
     },
     ['ra_rosewood_apartment'] = { 'rosewood_apart' },
     ['qs_wooden_shell_pack'] = {
