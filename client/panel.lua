@@ -296,6 +296,7 @@ local function walk()
     walkKeys()
     CreateThread(function()
         local nextFall = 0
+        local falls = 0
         local calm = GetGameTimer() + 300   -- ignore the Enter that opened this
         while pv.walking do
             DisableControlAction(0, 191, true); DisableControlAction(0, 194, true); DisableControlAction(0, 177, true); DisableControlAction(0, 47, true)
@@ -363,9 +364,24 @@ local function walk()
                 if now > nextFall then
                     nextFall = now + 500
                     if GetEntityCoords(cache.ped).z < pv.minZ - 20.0 then
-                        local f = (pv.spots and pv.spots[pv.spotN or 1]) or floorPoint()
-                        print(('[dps-studio] walk in %s: fell through, put back at %.1f %.1f %.1f'):format(tostring(pv.model), f.x, f.y, f.z))
-                        SetEntityCoords(cache.ped, f.x, f.y, f.z, false, false, false, false)
+                        falls = falls + 1
+                        if falls >= 3 then
+                            -- Three falls: this shell has nothing to stand on. Back to the panel,
+                            -- so nobody is put back and dropped again for ever.
+                            print(('[dps-studio] walk in %s: fell through %d times, back to the panel'):format(tostring(pv.model), falls))
+                            notify(false, 'This shell has no floor to stand on. It cannot be walked in.')
+                            pv.walking = false
+                            hidePed()
+                            RenderScriptCams(true, false, 0, true, true)
+                            placeCam()
+                            nui({ action = 'keys' })
+                            StudioC.SetBusy(false)
+                            show('shells')
+                        else
+                            local f = (pv.spots and pv.spots[pv.spotN or 1]) or floorPoint()
+                            print(('[dps-studio] walk in %s: fell through, put back at %.1f %.1f %.1f'):format(tostring(pv.model), f.x, f.y, f.z))
+                            SetEntityCoords(cache.ped, f.x, f.y, f.z, false, false, false, false)
+                        end
                     end
                 end
             end
