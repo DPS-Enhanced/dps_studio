@@ -52,7 +52,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Passcodes at the door (1.6.0).** A room or portal with a passcode shows "Enter the code" to people not on its list. The server checks the code; it is never sent to players' games. Five tries a minute.
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
-- All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room the clock and rain are paused for you only.
+- All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin walks a shell from the Shells tab, the clock is held at midnight with clear weather and no rain for you only, so no sun or rain gets into a closed room.
 
 **Vehicle photos (1.8.0)**
 - One button on the Place tab takes a cut-out picture of every vehicle the server has: the framework's list (`qbx_core`) plus every vehicle model the admin's game has loaded, so add-on packs are covered. A vehicle whose pack is not running is left out and shows up again when the pack is back.
@@ -166,7 +166,7 @@ December 2026, version 1.8.0:
 
 December 2026, for the DPS server on GTAV Enhanced:
 
-- **Shell list per pack.** `shared/shells.lua` lists every shell the server streams, by pack (K4MB1 Empty, Exclusive, Garages, Illegal Operations, Misc and Premium, dps_shells and the others). It also lists the 16 K4MB1 starter shells, which come from either the `K4MB1-StarterShells` resource or the copy inside dps_housing (the same models, so whichever is started offers them), and the three Quasar packs, plus the three lab shells that come with qs-drugs-creator and the two interiors that come with qs-motorhome. Nine shells are left out because they crash the Enhanced game when built: `free_shell1`, `furnitured_midapart` and seven furnished Fury shells (`cozy_shell_f`, `midshell1_f`, `midshell2_f`, `starter_shell_f`, `fury_shell07`, `fury_shell08`, `fury_shell09`).
+- **Shell list per pack.** `shared/shells.lua` lists every shell the server streams, by pack (K4MB1 Empty, Exclusive, Garages, Illegal Operations, Misc and Premium, dps_shells and the others). It also lists the 16 K4MB1 starter shells, which come from either the `K4MB1-StarterShells` resource or the copy inside dps_housing (the same models, so whichever is started offers them), and the three Quasar packs, plus the three lab shells that come with qs-drugs-creator and the two interiors that come with qs-motorhome. The four K4MB1 storey shells (`k4_1story_empty` to `k4_4story_empty`) are left out because the player falls through their floor on Enhanced. Nine shells are left out because they crash the Enhanced game when built: `free_shell1`, `furnitured_midapart` and seven furnished Fury shells (`cozy_shell_f`, `midshell1_f`, `midshell2_f`, `starter_shell_f`, `fury_shell07`, `fury_shell08`, `fury_shell09`).
 - **Shell names in the log.** The game log names each shell before Studio loads it and before it builds it, so a crash on a bad model names the model.
 - **`ShellList` export.** Every streamed shell, for [dps_housing](https://github.com/DPS-Enhanced/dps_housing), which sells them as homes.
 - **`ShellPack(model)` export.** Which pack a shell model comes from.

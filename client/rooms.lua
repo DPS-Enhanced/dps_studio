@@ -69,8 +69,9 @@ local function setInside(name, on)
         end
         return
     end
-    -- a shell is a prop: pause the world clock so the sun never lights it (dps-fixes weather bridge)
-    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync')
+    -- a shell is a prop: dps_core holds the clock at midnight with clear weather and no rain for
+    -- this player, so the sun never lights a closed room
+    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync', 0)
 end
 
 local function hasShell(name)

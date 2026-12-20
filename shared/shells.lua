@@ -3,7 +3,8 @@
 -- search come from ShellMeta (shared/shellmeta.lua); shells missing there still show.
 StudioPacks = {
     ['K4MB1-EmptyHousingPack'] = {
-        'k4_1story_empty', 'k4_2story_empty', 'k4_3story_empty', 'k4_4story_empty',
+        -- left out, the player falls through the floor on Enhanced (20 Dec 2026): k4_1story_empty,
+        -- k4_2story_empty, k4_3story_empty, k4_4story_empty
         'k4_apa1_empty', 'k4_apa2_empty', 'k4_apa3_empty',
         'k4_box_extra_large_1x', 'k4_box_extra_large_2x', 'k4_box_extra_large_3x', 'k4_box_extra_large_4x',
         'k4_box_large_1x', 'k4_box_large_2x', 'k4_box_large_3x', 'k4_box_large_4x',
