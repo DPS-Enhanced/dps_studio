@@ -88,6 +88,8 @@ StudioPacks = {
     ['jordqn_free_shells'] = { 'apart_luxe_1', 'coke_business_empty', 'motel_low', 'warehouse_small' },
     ['dc_hotelshell'] = { 'dchotel_shell' },
     ['Shell5'] = { 'pata_shell5' },
+    ['furnished_shells'] = { 'furnitured_lowapart', 'furnitured_motel' },
+    ['shell_store3'] = { 'shell_store3' },
     -- the lab shells that come with qs-drugs-creator and the interiors that come with qs-motorhome
     ['K4MB1-QuasarDrugs'] = { 'k4mb1_basement5_shell', 'shell_coke1', 'shell_weed' },
     ['K4MB1-Motorhomes'] = { 'container2_shell', 'default_housing3_k4mb1' },
@@ -126,6 +128,7 @@ local packNames = {
     ['qs_wooden_shell_pack'] = 'Quasar wooden pack', ['qs_everyday_homes'] = 'Quasar everyday homes',
     ['qs_modern_garages_living'] = 'Quasar garages', ['jordqn_free_shells'] = 'Jordqn free shells',
     ['dc_hotelshell'] = 'DC hotel', ['Shell5'] = 'Pata shell', ['dps_housing'] = 'K4MB1 Starter pack',
+    ['furnished_shells'] = 'Furnished shells', ['shell_store3'] = 'Store shell',
 }
 
 ---The pack a shell comes from, as a short name; nil if it is in no listed pack.

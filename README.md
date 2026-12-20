@@ -166,6 +166,7 @@ December 2026, version 1.8.0:
 
 December 2026, for the DPS server on GTAV Enhanced:
 
+- **Three more shells (20 December).** The list now has the two furnished shells (`furnitured_lowapart`, `furnitured_motel`) from the `furnished_shells` pack and the store shell from the `shell_store3` pack.
 - **Shell list per pack.** `shared/shells.lua` lists every shell the server streams, by pack (K4MB1 Empty, Exclusive, Garages, Illegal Operations, Misc and Premium, dps_shells and the others). It also lists the 16 K4MB1 starter shells, which come from either the `K4MB1-StarterShells` resource or the copy inside dps_housing (the same models, so whichever is started offers them), and the three Quasar packs, plus the three lab shells that come with qs-drugs-creator and the two interiors that come with qs-motorhome. The four K4MB1 storey shells (`k4_1story_empty` to `k4_4story_empty`) are left out because the player falls through their floor on Enhanced. Nine shells are left out because they crash the Enhanced game when built: `free_shell1`, `furnitured_midapart` and seven furnished Fury shells (`cozy_shell_f`, `midshell1_f`, `midshell2_f`, `starter_shell_f`, `fury_shell07`, `fury_shell08`, `fury_shell09`).
 - **Shell names in the log.** The game log names each shell before Studio loads it and before it builds it, so a crash on a bad model names the model.
 - **`ShellList` export.** Every streamed shell, for [dps_housing](https://github.com/DPS-Enhanced/dps_housing), which sells them as homes.
