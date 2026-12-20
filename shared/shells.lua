@@ -85,7 +85,8 @@ StudioPacks = {
         'qs_garage_shell_med_01', 'qs_garage_shell_med_02', 'qs_garage_shell_med_03',
         'qs_garage_shell_small_01', 'qs_garage_shell_small_02',
     },
-    ['jordqn_free_shells'] = { 'apart_luxe_1', 'coke_business_empty', 'motel_low', 'warehouse_small' },
+    -- left out, it crashes the Enhanced game when built (20 Dec 2026): apart_luxe_1
+    ['jordqn_free_shells'] = { 'coke_business_empty', 'motel_low', 'warehouse_small' },
     ['dc_hotelshell'] = { 'dchotel_shell' },
     ['Shell5'] = { 'pata_shell5' },
     ['furnished_shells'] = { 'furnitured_lowapart', 'furnitured_motel' },

@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'Del Perro Sands'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors and history on one panel.'
-version '1.8.1'
+version '1.8.2'
 
 shared_scripts {
     '@ox_lib/init.lua',
