@@ -353,8 +353,8 @@ Page Up and F3 do nothing while you are placing or walking a shell.
 
 - **"Studio needs the admin permission (dps.entityselector)."** Your player does not have the ACE. Add the `add_ace` line and reconnect.
 - **"Studio is still starting, try again in a moment."** The server is still loading tables and rooms. Wait for the `ready:` line in the console.
-- **`import waits: the qs-housing shell or furniture list could not be read`**. No shell pack from `shared/shells.lua` is started, or `html/library.json` could not be read. The import runs again on the next start.
-- **`library: html/library.json could not be read, only housing furniture can be placed`.** The file is missing or broken.
+- **`import waits: no shell pack is started, or html/library.json could not be read. It runs again next start.`** No shell pack from `shared/shells.lua` is started, or `html/library.json` could not be read. The import runs again on the next start.
+- **`library: html/library.json could not be read, no furniture can be placed`.** The file is missing or broken. Furniture comes only from this file, so until it can be read no furniture can be placed.
 - **"That shell is not in the housing list."** The shell is not in `shared/shells.lua`, or its pack is not started.
 - **"The photo booth needs screencapture running" / "The vehicle booth needs screencapture running" / "The map flyover needs screencapture running".** Start `screencapture` before `dps-studio`.
 - **"No Fivemanage key on the server".** Set the `dps:fivemanage_image` convar.

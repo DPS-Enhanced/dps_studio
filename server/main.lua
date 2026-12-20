@@ -62,7 +62,7 @@ local function furniture()
                 end
             end
         else
-            lib.print.warn('library: html/library.json could not be read, only housing furniture can be placed')
+            lib.print.warn('library: html/library.json could not be read, no furniture can be placed')
         end
         furnCats, furnModels = cats, models   -- kept only when it loaded
         lib.print.info(('furniture: %d groups, %d pieces, library adds %d'):format(#furnCats, n, libN))
@@ -194,7 +194,7 @@ local function importOld()
     if done then return end
     local _, models = furniture()
     if #shells == 0 or not next(models) then
-        lib.print.warn('import waits: the qs-housing shell or furniture list could not be read. It runs again next start.')
+        lib.print.warn('import waits: no shell pack is started, or html/library.json could not be read. It runs again next start.')
         return
     end
     -- mark it first: a failure half way must never import the same spots twice
