@@ -46,6 +46,32 @@ StudioPacks = {
         'shell_lester', 'shell_michael', 'shell_office1', 'shell_ranch', 'shell_store1', 'shell_trailer',
         'shell_trevor', 'shell_v16low', 'shell_v16mid', 'shell_warehouse1', 'standardmotel_shell',
     },
+    ['K4MB1-GaragesPack'] = {
+        'k4_garage1_shell', 'k4_garage2_shell', 'k4_garage3_shell', 'k4_garage4_shell', 'k4_garage5_shell',
+        'k4_garage6_shell', 'k4_garage7_shell', 'k4_garage8_shell', 'k4_garage9_shell', 'k4_garage10_shell',
+    },
+    ['K4MB1-IllegalOperationsPack'] = {
+        'k4_bunker_shell', 'k4_container2_shell', 'k4_guns_shell', 'k4_hideout_shell', 'k4_labacid_shell',
+        'k4_labcoke_shell', 'k4_labcoke2_shell', 'k4_labempty_shell', 'k4_labempty2_shell', 'k4_labempty2b_shell',
+        'k4_labempty3_shell', 'k4_labempty4_shell', 'k4_labmeth_shell', 'k4_labmeth2_shell', 'k4_labweed_shell',
+        'k4_labweed2_shell', 'k4_laundry_shell', 'k4_stashhouse3_shell', 'k4_stashhouse4_shell',
+    },
+    ['K4MB1-MiscPack'] = {
+        'k4_basement1_shell', 'k4_basement2_shell', 'k4_basement3_shell', 'k4_basement4_shell', 'k4_basement5_shell',
+        'k4_biker1_shell', 'k4_biker2_shell', 'k4_biker3_shell', 'k4_container_shell',
+        'k4_office1_shell', 'k4_office2_shell', 'k4_office3_shell', 'k4_office4_shell', 'k4_office5_shell',
+        'k4_office6_shell', 'k4_office7_shell', 'k4_office8_shell', 'k4_stashhouse1_shell', 'k4_stashhouse2_shell',
+        'k4_storage_shell', 'k4_store1_shell', 'k4_store2_shell', 'k4_store3_shell', 'k4_store4_shell',
+        'k4_store5_shell', 'k4_studio_shell', 'k4_textile_shell', 'k4_truckwarehouse_shell',
+        'k4_warehouse1_shell', 'k4_warehouse2_shell', 'k4_warehouse3_shell', 'k4_warehouse4_shell',
+        'k4_warehouse5_shell', 'k4_warehouse6_shell',
+    },
+    ['K4MB1-PremiumHousingPack'] = {
+        'k4_classic1_shell', 'k4_classic2_shell', 'k4_classic3_shell', 'k4_classic4_shell', 'k4_classic5_shell',
+        'k4_classic6_shell', 'k4_hotel1_shell', 'k4_hotel2_shell', 'k4_hotel3_shell', 'k4_motel1_shell',
+        'k4_motel2_shell', 'k4_motel3_shell', 'k4_richman1_shell', 'k4_richman2_shell', 'k4_richman3_shell',
+        'k4_vwhouse1_shell', 'k4_vwhouse2_shell', 'k4_vwmansion1_shell',
+    },
     ['ra_rosewood_apartment'] = { 'rosewood_apart' },
     ['qs_wooden_shell_pack'] = {
         'qs_wooden_shell_01', 'qs_wooden_shell_02', 'qs_wooden_shell_03', 'qs_wooden_shell_04', 'qs_wooden_shell_05',
@@ -93,6 +119,8 @@ exports('ShellList', Studio_ShellList)
 local packNames = {
     ['K4MB1-EmptyHousingPack'] = 'K4MB1 Empty pack', ['K4MB1-ExclusiveHousingPack'] = 'K4MB1 Exclusive pack',
     ['K4MB1-StarterShells'] = 'K4MB1 Starter pack', ['housing_pack'] = 'Housing pack',
+    ['K4MB1-GaragesPack'] = 'K4MB1 Garages pack', ['K4MB1-IllegalOperationsPack'] = 'K4MB1 Illegal pack',
+    ['K4MB1-MiscPack'] = 'K4MB1 Misc pack', ['K4MB1-PremiumHousingPack'] = 'K4MB1 Premium pack',
     ['dps_shells'] = 'Free shells', ['ra_rosewood_apartment'] = 'Rosewood apartment',
     ['qs_wooden_shell_pack'] = 'Quasar wooden pack', ['qs_everyday_homes'] = 'Quasar everyday homes',
     ['qs_modern_garages_living'] = 'Quasar garages', ['jordqn_free_shells'] = 'Jordqn free shells',
