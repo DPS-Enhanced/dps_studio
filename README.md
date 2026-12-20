@@ -41,7 +41,7 @@ Five pictures from the vehicle booth (December 2026, GTAV Enhanced), as saved, s
 Everything below is admin only (ACE `dps.entityselector`) unless it says "all players".
 
 **Rooms**
-- Make a room from a housing shell (read from qs-housing) or from a real interior (bob74_ipl).
+- Make a room from a housing shell (the shell packs listed in `shared/shells.lua`) or from a real interior (bob74_ipl).
 - Each room has a door in the world and a way out inside. Players press **E** at either one. The screen fades and moves them.
 - Rooms can be locked. Access can be: everyone, staff, jobs or gangs (with a minimum grade), key items, specific citizen ids, or a passcode. Staff always get in.
 - Rename a room, move its door, change its shell or way out, copy it, delete it, or teleport to it.
@@ -52,6 +52,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Passcodes at the door (1.6.0).** A room or portal with a passcode shows "Enter the code" to people not on its list. The server checks the code; it is never sent to players' games. Five tries a minute.
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
+- **Drive-in interiors.** Game interiors are listed as walk-in or drive-in. At a drive-in room's door the driver takes the car inside with everyone in it.
 - All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin walks a shell from the Shells tab, the clock is held at midnight with clear weather and no rain for you only, so no sun or rain gets into a closed room.
 
 **Vehicle photos (1.8.0)**
@@ -64,7 +65,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Other scripts get a picture with the `getImages({ 'adder', 'sultan' })` export (a table of model to address) or `VehiclePhoto('adder')`, called on Studio's folder name. Studio also provides the name `jg-vehiclestudio`, so a script that asks that resource for `getImages` is answered by Studio.
 
 **Looks and furniture**
-- Every room holds saved looks (named sets of furniture). Make a new look (blank or a copy), rename, switch or delete it.
+- Every room holds saved looks (named sets of furniture), up to 12. Make a new look (blank or a copy), rename, switch or delete it.
 - Interior rooms also keep a style per look (bob74_ipl presets: default, full, empty, custom).
 - Place any library object. Follow mode puts the piece where you look. Fine tune moves it 1 cm and 1 degree (Shift: 10 cm and 15 degrees).
 - Move or remove placed pieces. A look holds up to 400 pieces.
@@ -94,6 +95,10 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 **Map flyover**
 - `/mapflyover` flies a top-down camera over every map pack listed in `flyover/targets.json` that has no picture yet. Pictures (1600 x 900 webp) are saved as text files in `flyover/shots/<pack>.txt`. Backspace stops. The next run continues.
 
+**Club crowds**
+- `/crowd` makes a venue where you stand and marks its dance spots and staff spots (DJ, bartender, bouncer). Each player's game shows the dancers and staff only while that player is inside the venue. A venue holds up to 80 dance spots and 12 staff spots, and shows at most 45 dancers. The crowd level is `off`, `light` or `packed`.
+- The After Hours dance spots, the dances and the patron models come from PichotM's `fivem-nightclub-ped` (MIT licence).
+
 ## Prerequisites
 
 Required (set in `fxmanifest.lua`):
@@ -102,10 +107,10 @@ Required (set in `fxmanifest.lua`):
 
 Used by the code, needed for the matching feature:
 - `qbx_core` (job and gang lists and player data for door pickers and room access)
-- `qs-housing` (the server reads `config/main.lua` for shells and `config/furniture.lua` for furniture, and the shell and furniture lists are empty without it)
+- A shell pack listed in `shared/shells.lua` (only the shells of packs that are started are offered, and the shell list is empty without one)
 - `ox_doorlock` (Doors tab, door access hook, room doors)
 - `ox_inventory` (key item list and the key item check on room doors)
-- `screencapture` (photo booth and `/mapflyover`)
+- `screencapture` (photo booth, vehicle photos and `/mapflyover`)
 - `bob74_ipl` (interior rooms and interior styles)
 - A weather sync resource that answers `qb-weathersync:client:DisableSync` and `qb-weathersync:client:EnableSync` (used to hold the clock inside rooms, the booth and the flyover)
 - A Fivemanage image key for the furniture photo booth (see Configuration)
@@ -122,13 +127,10 @@ inspects objects and saves looks. A portal is the simplest useful thing it does:
 office door, save one side, walk to the roof, save the other. Players now walk between them, and
 the owner decides who may.
 
-**With a paid housing script.** With qs-housing installed, Studio reads its shells and furniture
-and turns them into rooms anywhere on the map: an office above a shop, a back room behind a bar, a
-gang safehouse. Studio does not sell or rent homes and does not replace qs-housing. It uses the
-same shells for places that are not homes, so one purchase does two jobs.
-
-**With shell packs.** Every shell pack you add to qs-housing shows up in Studio with notes on
-what it is good for. A ghost of the shell is shown while you place it, so a shell can be set
+**With shell packs.** Studio turns the shells of every started pack listed in `shared/shells.lua`
+into rooms anywhere on the map: an office above a shop, a back room behind a bar, a gang
+safehouse. Studio does not sell or rent homes. Furniture comes from Studio's own library
+(`html/library.json`). Each shell shows up in Studio with notes on what it is good for. A ghost of the shell is shown while you place it, so a shell can be set
 inside a real building without trapping players in a wall.
 
 **With ox_doorlock.** Real doors on the map get the same owner, manager and lock rules as Studio
@@ -145,11 +147,12 @@ with a door wherever you want it. Each interior can be used once.
 | Resource | How |
 |---|---|
 | qbx_core | Job and gang lists, ranks and player data, for access rules and the owner pickers. |
-| qs-housing | Shells and furniture are read from its config files. Studio does not change them. |
+| Shell packs listed in `shared/shells.lua` | The shells of every pack that is started are offered for rooms. |
+| dps_core | Studio's log lines go to its record when it is running. |
 | ox_doorlock | The Doors tab edits its doors, and room doors use its access hook. |
 | ox_inventory, or [dps-inventory](https://github.com/DaemonAlex/dps-inventory) | Key items: the item list for the picker and the check at a door. |
 | bob74_ipl | Game interiors used as rooms, with their styles. Each interior can be used once. |
-| screencapture | The photo booth and `/mapflyover`. |
+| screencapture | The photo booth, vehicle photos and `/mapflyover`. |
 | A qb-weathersync style weather resource | Holds the clock inside rooms, the booth and the flyover. |
 | [dps-fleet](https://github.com/DaemonAlex/dps-fleet) | The panel's fleet button opens it. |
 
@@ -261,7 +264,6 @@ its own. The ones marked "pairs with" do more when both are running.
    ensure oxmysql
    ensure qbx_core
    ensure ox_inventory
-   ensure qs-housing
    ensure ox_doorlock
    ensure screencapture
    ensure bob74_ipl
@@ -285,11 +287,11 @@ its own. The ones marked "pairs with" do more when both are running.
 8. Start the server. The tables are created on first start.
 
 **SQL tables** (created automatically with `CREATE TABLE IF NOT EXISTS`):
-`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_carphotos`.
+`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_crowds`.
 
 It also reads `ox_doorlock` (the ox_doorlock table must exist).
 
-On first start the server imports `import/portals.json`, `import/spots.txt` and `import/pos_captures.txt` once (marked in `dps_studio_meta`). Delete those files' contents if you do not want that data. The import waits until the qs-housing shell and furniture lists can be read.
+On first start the server imports `import/portals.json`, `import/spots.txt` and `import/pos_captures.txt` once (marked in `dps_studio_meta`). Delete those files' contents if you do not want that data. The import waits until a shell pack is started and `html/library.json` can be read. If not, it runs again on the next start.
 
 ## Configuration
 
@@ -298,6 +300,7 @@ There is no config file. These values are at the top of the files. Change them i
 | File | Constant | Default | What it does |
 |---|---|---|---|
 | `shared/logic.lua` | `Studio.MAX_PIECES` | `400` | Most pieces in one look. |
+| `shared/logic.lua` | `Studio.MAX_LOOKS` | `12` | Most saved looks in one room. |
 | `shared/logic.lua` | `Studio.DEPTH` | `60.0` | How far under its door a shell room sits (metres). |
 | `server/main.lua` | `ACE` | `dps.entityselector` | Permission for Studio. |
 | `server/flyover.lua` | `ACE` | `dps.entityselector` | Permission for `/mapflyover`. |
@@ -312,7 +315,7 @@ There is no config file. These values are at the top of the files. Change them i
 Other settings:
 - Convar `dps:fivemanage_image`: Fivemanage key for furniture photo uploads. Default empty.
 - Convar `dps:photo_base`: the web address that serves the `photos` folder. Default empty. Without it the vehicle button says so and `getImages` returns nothing.
-- Convar `dps:log`: when `1`, a vehicle whose cut comes out empty also leaves its plain shot in `photos/debug/`.
+- Convar `dps:log`: when `1`, every Studio action is written to the server console, and a vehicle whose cut comes out empty also leaves its plain shot in `photos/debug/`.
 - `client/carbooth.lua`: `PAINTS` (the 12 paints), `FOV` (22), `SPOT` (the sky spot). Do not add a paint close to the sheet's pink (255, 0, 255): it would be cleaned off.
 - `flyover/targets.json`: list of map packs for `/mapflyover`. Each entry has `name`, `x`, `y`, `z`, `h` (camera height) and `n`.
 - Door limits in the code: door name 1 to 40 characters, auto lock up to 3600 seconds, range 1.0 to 10.0.
@@ -330,8 +333,11 @@ Other settings:
 | `/roomowner` | Admins | At a room: set its owner (a person, a job or gang, or nobody). |
 | `/roomexit` | Admins | Add one more door to a shell room: run inside at the spot, then outside at the spot. `/roomexit remove`, `/roomexit cancel`. |
 | `/roomshell` | Admins | See the room's shell in the world and move or turn it. `/roomshell reset` puts it back under the door. |
-| `/roomdepth <metres>` | Admins | How far under its door the shell sits (minus = above). `/roomdepth default`. |
-| `/portal` | Admins | One side of a new portal where you stand; again elsewhere to finish one that is waiting. |
+| `/roomdepth <metres>` | Admins | How far under its door the shell sits (minus = above), 20 to 1500. `/roomdepth default`. |
+| `studio_roomdepth <room name> <metres>` | Server console, or admins | The same as `/roomdepth`, by room name. |
+| `/roomlight <timecycle> <0-1>` | Admins | Tries an indoor light for you only. `/roomlight off` undoes it. `/roomlight info` writes the clock and weather to your game log. |
+| `/crowd` | Admins | Club crowds. `/crowd new <name> [words]`, `dance`, `staff dj\|bartender\|bouncer`, `level off\|light\|packed`, `undo [staff]`, `size <m>`, `info`, `show`, `delete`. |
+| `/portal [name]` | Admins | One side of a new portal where you stand; again elsewhere to finish one that is waiting. With a name it skips the name box. |
 | `/portals` | Admins | The portals list: add the other side, move, rename, words, cars, lock, go to, remove. Also the door button on the panel. |
 | Middle mouse (hold) | Admins | Inspects the object you aim at. Rebindable in key settings (`+studio_scan`). |
 | **E** at a room door | All players | Enter or leave a room (if allowed). |
@@ -347,10 +353,10 @@ Page Up and F3 do nothing while you are placing or walking a shell.
 
 - **"Studio needs the admin permission (dps.entityselector)."** Your player does not have the ACE. Add the `add_ace` line and reconnect.
 - **"Studio is still starting, try again in a moment."** The server is still loading tables and rooms. Wait for the `ready:` line in the console.
-- **`furniture: could not read qs-housing config/furniture.lua`** or **`import waits: the qs-housing shell or furniture list could not be read`**. qs-housing is not started, or its config files are missing. Studio tries again later.
+- **`import waits: the qs-housing shell or furniture list could not be read`**. No shell pack from `shared/shells.lua` is started, or `html/library.json` could not be read. The import runs again on the next start.
 - **`library: html/library.json could not be read, only housing furniture can be placed`.** The file is missing or broken.
-- **"That shell is not in the housing list."** The shell is not in qs-housing `Config.Shells`.
-- **"The photo booth needs screencapture running" / "The map flyover needs screencapture running".** Start `screencapture` before `dps-studio`.
+- **"That shell is not in the housing list."** The shell is not in `shared/shells.lua`, or its pack is not started.
+- **"The photo booth needs screencapture running" / "The vehicle booth needs screencapture running" / "The map flyover needs screencapture running".** Start `screencapture` before `dps-studio`.
 - **"No Fivemanage key on the server".** Set the `dps:fivemanage_image` convar.
 - **F8 line `[dps-studio] vehicle <model>: nothing in the cut`.** The two shots of that vehicle were the same. The line says if the vehicle was still there. The model is marked and skipped on later runs.
 - **Vehicle pictures are saved but do not show.** Open `<dps:photo_base>/vehicles/<model>.webp` in a browser. If it does not load, the web server cannot read the `photos` folder.
@@ -364,4 +370,4 @@ Page Up and F3 do nothing while you are placing or walking a shell.
 - **"That change is too old to put back".** The snapshot was pruned (past 200 per room).
 - **`room <name> has unreadable data and was skipped`.** The row in `dps_studio_rooms` is not valid JSON.
 - **"This room did not load. Try again in a moment."** The shell model did not load in 15 seconds. You stay where you are.
-- **"Get out of the vehicle first".** Room doors and teleports do not work from a vehicle.
+- **"Get out of the vehicle first".** Room doors and teleports do not work from a vehicle. The exceptions are a drive-in interior and a portal that allows cars: there the driver takes the car through.
