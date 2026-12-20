@@ -80,6 +80,16 @@ local function clearShell()
     pv.obj, pv.hash = nil, nil
 end
 
+-- DPS 2026-12-20 (Damon): a shell is a prop, so the game lights it like outdoors. While walking
+-- one, dps_core holds the clock at midnight with clear weather and no rain for this player only,
+-- so no sun or rain gets into a closed room.
+local sealed = false
+local function seal(on)
+    if sealed == on then return end
+    sealed = on
+    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync', 0)
+end
+
 local function previewStart()
     if pv.on then return end
     local ped = cache.ped
@@ -97,6 +107,7 @@ end
 local function previewStop(to)
     if not pv.on then return end
     pv.token = pv.token + 1
+    seal(false)
     clearShell()
     RenderScriptCams(false, false, 0, true, true)
     if pv.cam then DestroyCam(pv.cam, false) end
@@ -266,6 +277,7 @@ local function walk()
     hide()
     if pick then pick.step = 3 end
     pv.walking = true
+    seal(true)
     StudioC.SetBusy(true)
     local ped = cache.ped
     RenderScriptCams(false, false, 0, true, true)
@@ -359,6 +371,7 @@ local function walk()
             end
             Wait(0)
         end
+        seal(false)
     end)
 end
 
