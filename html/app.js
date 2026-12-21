@@ -41,6 +41,11 @@
   // loading one as a single object took the game down.
   const LIB_OFF_GROUPS = new Set(['other', 'mappieces']);
   const LIB_OFF_NAME = /^proc_/i;
+  // Plants and garden: wild growth (grass, bushes, hedges, ivy, trees, cactus, wild flowers) is
+  // left out; pot plants, planters, cut flowers, Christmas trees and garden tools stay.
+  const LIB_WILD = /grass|bush|hedge|ivy|tree|palm|cactus|fern|veg_|wheat|coral|scrub|clover|cane|shrub|plantation|snow_|plant_group|plant_flower|flowerweed|giantflower|garden_a|gardens_a|leafy|terrain|_det_/i;
+  const LIB_WILD_KEEP = /xmas|trimmer|rake|acc_plant|plantpot|potplant|potted|planter|plant_palm|palmplant|int_plant|plant_int|palmstairs/i;
+  const libOff = (gkey, m) => LIB_OFF_GROUPS.has(gkey) || LIB_OFF_NAME.test(m) || (gkey === 'plants' && LIB_WILD.test(m) && !LIB_WILD_KEEP.test(m));
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -1150,8 +1155,7 @@
           for (const g of d.groups) {
             // off: not a practical prop. Left out of the list, the group chips and the photo booth;
             // a search by name still finds it, and rooms that already hold one keep it.
-            const groupOff = LIB_OFF_GROUPS.has(g.key);
-            g.items = g.items.map(([m, src, use]) => { const label = pretty(m); return { m, src, use: use === 'd' ? 'decorate' : 'build', label, off: groupOff || LIB_OFF_NAME.test(m), hay: `${m} ${label} ${src} ${g.label}`.toLowerCase() }; });
+            g.items = g.items.map(([m, src, use]) => { const label = pretty(m); return { m, src, use: use === 'd' ? 'decorate' : 'build', label, off: libOff(g.key, m), hay: `${m} ${label} ${src} ${g.label}`.toLowerCase() }; });
             const on = g.items.filter((i) => !i.off);
             g.n = { decorate: on.filter((i) => i.use === 'decorate').length, build: 0 };
             g.n.build = on.length - g.n.decorate;
