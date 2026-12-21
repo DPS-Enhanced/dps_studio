@@ -70,7 +70,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Place any library object. Follow mode puts the piece where you look. Fine tune moves it 1 cm and 1 degree (Shift: 10 cm and 15 degrees).
 - Move or remove placed pieces. A look holds up to 400 pieces.
 - Hide library pieces from the Place list for every admin.
-- Practical props only (1.8.6, not seen in game yet). The groups "Other props" and "Map pieces" and every `proc_` model (ground cover the game scatters itself) are left out of the Place list, the group chips and the photo booth. A search by name still finds them, and a room that already holds one keeps it. The list is at the top of `html/app.js` (`LIB_OFF_GROUPS`, `LIB_OFF_NAME`).
+- Practical props only (1.8.6, not seen in game yet). The groups "Other props" and "Map pieces" and every `proc_` model (ground cover the game scatters itself) are left out of the Place list, the group chips and the photo booth. A search by name still finds them, and a room that already holds one keeps it. From 1.8.7 the wild growth in "Plants and garden" is left out the same way (grass, bushes, hedges, ivy, trees, cactus, wild flowers: 349 pieces); pot plants, planters, cut flowers, Christmas trees and garden tools stay (192 pieces). The lists are at the top of `html/app.js` (`LIB_OFF_GROUPS`, `LIB_OFF_NAME`, `LIB_WILD`, `LIB_WILD_KEEP`).
 
 **Shells**
 - Preview any shell in the sky, orbit the camera, and walk inside before you use it.
