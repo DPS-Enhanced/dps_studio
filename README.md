@@ -169,6 +169,7 @@ December 2026, version 1.8.0:
 
 December 2026, for the DPS server on GTAV Enhanced:
 
+- **No rain in the booths (21 December, 1.8.4).** Both photo booths cleared the rain once at the start and nothing held the weather after that, so rain or a storm came back mid run. Both now set a clear sky and no rain every frame, for the admin taking the pictures only, and hand the weather back at the end. Not seen in game yet.
 - **No more fall loop (20 December, 1.8.3).** Walking into a shell with nothing to stand on put you back and dropped you again, for ever. After three falls you are now taken back to the panel and told the shell has no floor to stand on.
 - **`apart_luxe_1` left out (20 December, 1.8.2).** The Jordqn luxury apartment shell crashes the Enhanced game the moment it is built, so it is no longer offered. The other three Jordqn shells stay.
 - **Three more shells (20 December).** The list now has the two furnished shells (`furnitured_lowapart`, `furnitured_motel`) from the `furnished_shells` pack and the store shell from the `shell_store3` pack.
