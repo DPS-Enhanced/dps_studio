@@ -90,7 +90,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Every room change and door change is logged with who and when. Put a room back to before a change, restore a removed room, or restore a door. The server keeps 200 snapshots per room. Older lines keep their text but cannot be restored.
 
 **Photo booth**
-- The Place tab can take a picture of every library piece. Each piece is placed alone in the sky and photographed twice (with and without it), then cut out and uploaded to Fivemanage. Pieces over 12 m, or pieces that never load or show nothing, are left out of Place. Backspace stops. The next run continues with the pieces still missing.
+- The Place tab can take a picture of every library piece. Each piece is placed alone in the sky and photographed twice (with and without it), then cut out and uploaded to Fivemanage. Pieces over 12 m, or pieces that never load or show nothing, are left out of Place. The booth also tells the server which piece is up before it loads it: if the admin's game goes down on that piece, it is marked `crashed` and left out of Place, so one bad model costs one crash and not every run after it (1.8.5, not seen in game yet). Backspace stops. The next run continues with the pieces still missing.
 
 **Map flyover**
 - `/mapflyover` flies a top-down camera over every map pack listed in `flyover/targets.json` that has no picture yet. Pictures (1600 x 900 webp) are saved as text files in `flyover/shots/<pack>.txt`. Backspace stops. The next run continues.

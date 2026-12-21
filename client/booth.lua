@@ -109,6 +109,7 @@ function StudioC.Booth(models)
         SendNUIMessage({ action = 'keys', title = ('Photo booth · %d of %d%s'):format(i, total, left),
             keys = { { 'Backspace', 'stop (it carries on next time)' } } })
         local hash = joaat(model)
+        lib.callback.await('dps-studio:thumbStart', false, model)   -- crash skip: the server knows which one is up
         local ok = IsModelInCdimage(hash) and pcall(lib.requestModel, hash, 8000)
         local obj
         if ok then
@@ -154,6 +155,7 @@ function StudioC.Booth(models)
 
     running = false
     SendNUIMessage({ action = 'keys' })
+    lib.callback.await('dps-studio:thumbStart', false, false)   -- run over: no piece is up
     RenderScriptCams(false, false, 0, true, true)
     DestroyCam(cam, false)
     DisplayRadar(true)
