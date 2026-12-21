@@ -36,6 +36,11 @@
   const PREFIX = /^(prop_|v_res_|v_ret_|v_ilev_|v_serv_|v_corp_|v_club_|v_med_|v_ind_|v_\d+_|apa_mp_h_|apa_prop_|ex_prop_|ex_mp_h_|bkr_prop_|imp_prop_|ba_prop_|xs_prop_|h4_prop_|ch_prop_|vw_prop_|sf_prop_|sf_mp_h_|tr_prop_|reh_prop_|sum_prop_|gr_prop_|hei_prop_|hei_heist_|sm_prop_|xm_prop_|xm3_prop_|m2\d_\d_prop_|p_)/;
   const pretty = (m) => { const s = m.replace(PREFIX, '').replace(/_/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : m; };
   const LIB_CAP = 300;
+  // Practical props only (December 2026). These two groups hold what the sorter could not name
+  // and parts of map interiors; proc_ models are ground cover the game scatters itself, and
+  // loading one as a single object took the game down.
+  const LIB_OFF_GROUPS = new Set(['other', 'mappieces']);
+  const LIB_OFF_NAME = /^proc_/i;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -115,6 +120,7 @@
             if (!searching && S.chip.lib !== 'all' && S.chip.lib !== g.key) continue;
             for (const it of g.items) {
               if (it.use !== S.src || S.bad.has(it.m)) continue;
+              if (it.off && !searching) continue;
               if (!!S.hidden[it.m] !== S.showHidden) continue;   // hidden for every admin (dps_studio_hidden)
               if (searching && !words.every((w) => it.hay.includes(w))) continue;
               if (out.length >= LIB_CAP) { S.more++; continue; }
@@ -453,11 +459,11 @@
   function boothList() {
     if (!S.lib) return [];
     const fresh = [];
-    for (const g of S.lib.groups) for (const it of g.items) if (BOOTH_NEW.has(it.src) && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]) fresh.push(it.m);
+    for (const g of S.lib.groups) for (const it of g.items) if (!it.off && BOOTH_NEW.has(it.src) && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]) fresh.push(it.m);
     if (fresh.length) return fresh;
     const side = S.src === 'build' ? 'build' : 'decorate';
     const out = [];
-    for (const g of S.lib.groups) for (const it of g.items) if (it.use === side && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]) out.push(it.m);
+    for (const g of S.lib.groups) for (const it of g.items) if (!it.off && it.use === side && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]) out.push(it.m);
     return out;
   }
   function boothButton() {
@@ -1142,9 +1148,13 @@
           if (!d || !Array.isArray(d.groups)) throw new Error('bad');
           // label and search words worked out once, not on every key press
           for (const g of d.groups) {
-            g.items = g.items.map(([m, src, use]) => { const label = pretty(m); return { m, src, use: use === 'd' ? 'decorate' : 'build', label, hay: `${m} ${label} ${src} ${g.label}`.toLowerCase() }; });
-            g.n = { decorate: g.items.filter((i) => i.use === 'decorate').length, build: 0 };
-            g.n.build = g.items.length - g.n.decorate;
+            // off: not a practical prop. Left out of the list, the group chips and the photo booth;
+            // a search by name still finds it, and rooms that already hold one keep it.
+            const groupOff = LIB_OFF_GROUPS.has(g.key);
+            g.items = g.items.map(([m, src, use]) => { const label = pretty(m); return { m, src, use: use === 'd' ? 'decorate' : 'build', label, off: groupOff || LIB_OFF_NAME.test(m), hay: `${m} ${label} ${src} ${g.label}`.toLowerCase() }; });
+            const on = g.items.filter((i) => !i.off);
+            g.n = { decorate: on.filter((i) => i.use === 'decorate').length, build: 0 };
+            g.n.build = on.length - g.n.decorate;
           }
           S.lib = d; if (S.shown && S.tab === 'place') render(true);
         }).catch(() => { S.src = 'housing'; toast('The library did not load, showing housing furniture', true); if (S.shown && S.tab === 'place') render(true); });
