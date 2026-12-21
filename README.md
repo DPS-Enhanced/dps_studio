@@ -108,7 +108,7 @@ Required (set in `fxmanifest.lua`):
 Used by the code, needed for the matching feature:
 - `qbx_core` (job and gang lists and player data for door pickers and room access)
 - A shell pack listed in `shared/shells.lua` (only the shells of packs that are started are offered, and the shell list is empty without one)
-- `ox_doorlock` (Doors tab, door access hook, room doors)
+- `ox_doorlock` (Doors tab, door access hook, room doors). [dps_doorlock](https://github.com/DPS-Enhanced/dps_doorlock) answers to that name
 - `ox_inventory` (key item list and the key item check on room doors)
 - `screencapture` (photo booth, vehicle photos and `/mapflyover`)
 - `bob74_ipl` (interior rooms and interior styles)
@@ -149,7 +149,7 @@ with a door wherever you want it. Each interior can be used once.
 | qbx_core | Job and gang lists, ranks and player data, for access rules and the owner pickers. |
 | Shell packs listed in `shared/shells.lua` | The shells of every pack that is started are offered for rooms. |
 | dps_core | Studio's log lines go to its record when it is running. |
-| ox_doorlock | The Doors tab edits its doors, and room doors use its access hook. |
+| ox_doorlock, or [dps_doorlock](https://github.com/DPS-Enhanced/dps_doorlock) | The Doors tab edits its doors, and room doors use its access hook. |
 | ox_inventory, or [dps-inventory](https://github.com/DaemonAlex/dps-inventory) | Key items: the item list for the picker and the check at a door. |
 | bob74_ipl | Game interiors used as rooms, with their styles. Each interior can be used once. |
 | screencapture | The photo booth, vehicle photos and `/mapflyover`. |
@@ -265,7 +265,7 @@ its own. The ones marked "pairs with" do more when both are running.
    ensure oxmysql
    ensure qbx_core
    ensure ox_inventory
-   ensure ox_doorlock
+   ensure dps_doorlock
    ensure screencapture
    ensure bob74_ipl
    ensure dps-studio
