@@ -155,6 +155,7 @@ function StudioC.CarBooth(models)
     SetEntityCoords(ped, SPOT.x, SPOT.y, SPOT.z - 40.0, false, false, false, false)
     TriggerEvent('qb-weathersync:client:DisableSync', 12)
     NetworkOverrideClockTime(12, 0, 0)
+    SetWeatherTypeNowPersist('EXTRASUNNY')
     SetRainLevel(0.0)
     DisplayHud(false)
     DisplayRadar(false)
@@ -168,6 +169,9 @@ function StudioC.CarBooth(models)
             -- Midday, set again every frame. Set once, a long run drifted into night as the
             -- server's clock moved on (seen December 2026: pictures taken in the dark).
             NetworkOverrideClockTime(12, 0, 0)
+            -- The same for the sky: clear, and no rain, every frame.
+            SetWeatherTypeNowPersist('EXTRASUNNY')
+            SetRainLevel(0.0)
             drawBackdrop()
             if pinned and DoesEntityExist(pinned) then
                 SetEntityCoordsNoOffset(pinned, SPOT.x, SPOT.y, SPOT.z, false, false, false)
@@ -275,6 +279,8 @@ function StudioC.CarBooth(models)
     DisplayHud(true)
     DisplayRadar(true)
     NetworkClearClockTimeOverride()
+    ClearWeatherTypePersist()
+    SetRainLevel(-1.0)   -- rain follows the weather again
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
     SetEntityCollision(ped, true, true)
     RequestCollisionAtCoord(back.x, back.y, back.z)
@@ -306,6 +312,9 @@ AddEventHandler('onResourceStop', function(res)
     RenderScriptCams(false, false, 0, true, true)
     DisplayHud(true)
     DisplayRadar(true)
+    NetworkClearClockTimeOverride()
+    ClearWeatherTypePersist()
+    SetRainLevel(-1.0)
     if pinned and DoesEntityExist(pinned) then DeleteEntity(pinned) end
     if backSpot then SetEntityCoords(cache.ped, backSpot.x, backSpot.y, backSpot.z, false, false, false, false) end
     FreezeEntityPosition(cache.ped, false)

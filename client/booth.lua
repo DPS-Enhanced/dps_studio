@@ -75,6 +75,7 @@ function StudioC.Booth(models)
     SetEntityCoords(ped, SPOT.x, SPOT.y, SPOT.z - 30.0, false, false, false, false)
     TriggerEvent('qb-weathersync:client:DisableSync', 12)   -- hold the clock for this player only
     NetworkOverrideClockTime(12, 0, 0)                    -- then set midday light for the pictures
+    SetWeatherTypeNowPersist('EXTRASUNNY')                -- clear sky for this player only
     SetRainLevel(0.0)
     DisplayRadar(false)
     local cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', SPOT.x, SPOT.y + 5.0, SPOT.z, 0.0, 0.0, 0.0, FOV, false, 0)
@@ -84,6 +85,11 @@ function StudioC.Booth(models)
     CreateThread(function()   -- every frame while running: no HUD, Backspace stops
         while running do
             HideHudAndRadarThisFrame()
+            -- Midday and a clear sky, set again every frame. Set once, the game's own weather or
+            -- a storm script brought the rain back mid run (seen December 2026).
+            NetworkOverrideClockTime(12, 0, 0)
+            SetWeatherTypeNowPersist('EXTRASUNNY')
+            SetRainLevel(0.0)
             DisableControlAction(0, 194, true); DisableControlAction(0, 177, true); DisableControlAction(0, 200, true)
             DisableControlAction(0, 199, true); DisableControlAction(0, 322, true)   -- DPS 2026-10-28: Esc never opens the pause menu
             if IsDisabledControlJustPressed(0, 194) or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then stopAsked = true end
@@ -151,6 +157,9 @@ function StudioC.Booth(models)
     RenderScriptCams(false, false, 0, true, true)
     DestroyCam(cam, false)
     DisplayRadar(true)
+    NetworkClearClockTimeOverride()
+    ClearWeatherTypePersist()
+    SetRainLevel(-1.0)   -- rain follows the weather again
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
     SetEntityCollision(ped, true, true)
     RequestCollisionAtCoord(back.x, back.y, back.z)
@@ -172,6 +181,9 @@ AddEventHandler('onResourceStop', function(res)
     running = false
     RenderScriptCams(false, false, 0, true, true)
     DisplayRadar(true)
+    NetworkClearClockTimeOverride()
+    ClearWeatherTypePersist()
+    SetRainLevel(-1.0)
     if backSpot then SetEntityCoords(cache.ped, backSpot.x, backSpot.y, backSpot.z, false, false, false, false) end
     FreezeEntityPosition(cache.ped, false)
     SetEntityVisible(cache.ped, true, false)
