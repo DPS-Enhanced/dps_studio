@@ -169,7 +169,7 @@
       thumb = pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<i class="fa-solid ${it.lib ? (LIB_ICON[it.gkey] || 'fa-cube') : 'fa-couch'}"></i>`;
       nm = esc(it.label);
       mt = it.piece ? `<code>${esc(it.object)}</code> · ${it.dist} m from you` : `<code>${esc(it.object)}</code> · ${esc(it.cat)}${it.lib ? ' · ' + esc(it.src === 'Game' ? 'game' : it.src) : ''}`;
-      if (it.hid) rt = `<span class="badge">${it.hid === 'empty' ? 'Empty photo' : it.hid === 'big' ? 'Too big' : it.hid === 'failed' ? 'Will not load' : 'Hidden'}</span>`;
+      if (it.hid) rt = `<span class="badge">${it.hid === 'empty' ? 'Empty photo' : it.hid === 'big' ? 'Too big' : it.hid === 'failed' ? 'Will not load' : it.hid === 'crashed' ? 'Crashed the game' : 'Hidden'}</span>`;
       if (it.piece) thumb = '<i class="fa-solid fa-location-crosshairs"></i>';
     } else if (tab === 'shells' && it.ipl) {
       thumb = `<i class="fa-solid ${it.mode === 'drive' ? 'fa-car' : 'fa-building'}"></i>`;
@@ -232,7 +232,7 @@
         <p>Last change: ${esc(it.updatedBy || '-')} · ${esc(it.updatedAt || '-')}</p></div>`;
     }
     if (tab === 'place' && it.piece) return `<div class="det"><p>This piece is lit up orange in the room.</p><div class="acts"><button class="pri" data-a="pieceMove">Move it <kbd>Enter</kbd></button><button class="bad" data-a="pieceRemove">Remove <kbd>Delete</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
-    if (tab === 'place' && it.lib && it.hid) return `<div class="det"><p>${it.hid === 'empty' ? 'The photo booth saw nothing when it framed this piece.' : it.hid === 'big' ? 'Over 12 m corner to corner, too big for a room.' : it.hid === 'failed' ? 'The game would not load it on its own, so it cannot be placed.' : 'Hidden from Place for every admin.'} It is still in the game, only left out of this list.</p><div class="acts"><button class="pri" data-a="unhide">Bring it back</button><button data-a="place">Place it anyway</button><button data-a="copyName">Copy name</button></div></div>`;
+    if (tab === 'place' && it.lib && it.hid) return `<div class="det"><p>${it.hid === 'empty' ? 'The photo booth saw nothing when it framed this piece.' : it.hid === 'big' ? 'Over 12 m corner to corner, too big for a room.' : it.hid === 'failed' ? 'The game would not load it on its own, so it cannot be placed.' : it.hid === 'crashed' ? 'The game went down when the photo booth loaded this piece. Placing it may crash your game.' : 'Hidden from Place for every admin.'} It is still in the game, only left out of this list.</p><div class="acts"><button class="pri" data-a="unhide">Bring it back</button><button data-a="place">Place it anyway</button><button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'place' && it.lib) return `<div class="det"><div class="acts"><button class="pri" data-a="place">Place it <kbd>Enter</kbd></button><button data-a="hide">Hide for everyone</button><button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'place') return `<div class="det"><div class="acts"><button class="pri" data-a="place">Place it <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'shells' && it.ipl) {

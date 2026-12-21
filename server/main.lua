@@ -568,7 +568,7 @@ end)
 -- and keeps the picture link here. Players never download the pictures; the panel shows them.
 local FM_URL = 'https://api.fivemanage.com/api/v3/file/base64'
 local thumbs = {}   -- model -> url
-local hidden = {}   -- model -> 'empty' (the booth saw nothing), 'big' (too big for a room) or 'hand' (an admin hid it): left out of Place for every admin
+local hidden = {}   -- model -> 'empty' (the booth saw nothing), 'big' (too big for a room), 'failed' (would not load), 'crashed' (the game went down on it) or 'hand' (an admin hid it): left out of Place for every admin
 local busyUpload = {}
 
 CreateThread(function()
@@ -633,6 +633,31 @@ lib.callback.register('dps-studio:thumbEmpty', function(src, model, why)
     if type(model) ~= 'string' or not models[model] then return false, 'Not a library piece' end
     if hidden[model] ~= 'hand' then setHidden(src, model, (why == 'big' or why == 'failed') and why or 'empty') end
     return true
+end)
+
+-- Crash skip, as in the vehicle booth. The booth names each piece before it loads it, and names
+-- nothing (false) when its run ends. An admin who leaves the server while a piece is named was
+-- most likely taken out by that piece's model, so it is left out of Place (reason 'crashed')
+-- and later runs do not load it again.
+local tryingPiece = {}   -- player -> model on screen
+
+lib.callback.register('dps-studio:thumbStart', function(src, model)
+    if not allowed(src) then return false end
+    tryingPiece[src] = nil
+    if type(model) ~= 'string' then return true end
+    local _, models = furniture()
+    if models[model] and not thumbs[model] and not hidden[model] then tryingPiece[src] = model end
+    return true
+end)
+
+AddEventHandler('playerDropped', function(reason)
+    local src = source
+    local model = tryingPiece[src]
+    if not model then return end
+    tryingPiece[src] = nil
+    if thumbs[model] or hidden[model] then return end
+    setHidden(src, model, 'crashed')
+    lib.print.warn(('photo %s: the admin left the server while it was on screen (%s). Left out of Place.'):format(model, tostring(reason)))
 end)
 
 lib.callback.register('dps-studio:thumbSave', function(src, model, b64)
