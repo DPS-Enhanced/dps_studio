@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 name 'dps-studio'
-author 'Del Perro Sands'
+author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors and history on one panel.'
 version '1.8.7'
 
