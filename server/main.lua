@@ -1409,3 +1409,11 @@ RegisterNetEvent('dps-studio:trace', function(words)
     if not allowed(src) or type(words) ~= 'string' then return end
     lib.print.info(('trace %s: %s'):format(who(src), words:sub(1, 300)))
 end)
+
+-- Leave game, from the Studio panel (client/panel.lua). It only ever drops the one who asked.
+RegisterNetEvent('dps-studio:leaveGame', function()
+    local src = source
+    if not allowed(src) then return end
+    lib.print.info(('%s left the game from Studio'):format(who(src)))
+    DropPlayer(src, 'You left the game from Studio.')
+end)

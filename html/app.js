@@ -995,6 +995,10 @@
   // DPS 2026-10-18: leaving the menu drops a half-made room or style, so it opens fresh next time
   function leave() { closeModal(); if (S.pick) post('pickCancel'); clearTimeout(S.shellTimer); S.pv = null; S.pick = null; S.styling = null; S.open = false; post('close'); }
   $('#close').addEventListener('click', leave);
+  $('#quit').addEventListener('click', async () => {
+    if (!await confirmBox('Leave game', 'You go back to where you stood, then out to the FiveM menu. Anything not saved yet is lost.', 'Leave')) return;
+    leave(); post('quit');
+  });
   $('#fleet').addEventListener('click', () => post('fleet'));
   $('#portals').addEventListener('click', () => setTab('portals'));   // DPS 2026-11-12: the door button jumps to the Portals tab
   let qt = null; q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { qt = null; render(false); }, 90); });
