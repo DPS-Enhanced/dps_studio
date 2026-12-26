@@ -80,8 +80,9 @@ local function clearShell()
     pv.obj, pv.hash = nil, nil
 end
 
--- DPS 2026-12-20 (Damon): a shell is a prop, so the game lights it like outdoors. While walking
--- one, dps_core turns off the sun, the moon and the rain for this player only.
+-- DPS 2026-12-20 (Damon): a shell is a prop, so the game lights it like outdoors. From the first
+-- look at one until the preview ends, dps_core keeps the sun, the daylight and the rain out for
+-- this player only.
 local sealed = false
 local function seal(on)
     if sealed == on then return end
@@ -100,6 +101,7 @@ local function previewStart()
     SetCamActive(pv.cam, true)
     RenderScriptCams(true, false, 0, true, true)
     pv.on, pv.walking = true, false
+    seal(true)
 end
 
 ---Ends the preview and puts the player back where they stood (or at `to`).
@@ -276,7 +278,6 @@ local function walk()
     hide()
     if pick then pick.step = 3 end
     pv.walking = true
-    seal(true)
     StudioC.SetBusy(true)
     local ped = cache.ped
     RenderScriptCams(false, false, 0, true, true)
@@ -386,7 +387,6 @@ local function walk()
             end
             Wait(0)
         end
-        seal(false)
     end)
 end
 

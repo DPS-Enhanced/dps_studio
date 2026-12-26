@@ -53,7 +53,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
 - **Drive-in interiors.** Game interiors are listed as walk-in or drive-in. At a drive-in room's door the driver takes the car inside with everyone in it.
-- All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin walks a shell from the Shells tab, the sun, the moon and the rain are off for you only, so none of it gets into a closed room.
+- All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin looks at or walks a shell from the Shells tab, the sun, the moon, the daylight and the rain are off for you only, so none of it gets into a closed room. (The look from outside is new in 1.11.1, not seen in game yet. Before that only the walk was covered.)
 
 **Vehicle photos (1.8.0)**
 - One button on the Place tab takes a cut-out picture of every vehicle the server has: the framework's list (`qbx_core`) plus every vehicle model the admin's game has loaded, so add-on packs are covered. A vehicle whose pack is not running is left out and shows up again when the pack is back.
