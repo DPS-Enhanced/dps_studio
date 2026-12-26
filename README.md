@@ -99,6 +99,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 **Photo booth**
 - The Place tab can take a picture of every library piece. Each piece is placed alone in the sky and photographed twice (with and without it), then cut out and uploaded to Fivemanage. Pieces over 12 m, or pieces that never load or show nothing, are left out of Place. The booth also tells the server which piece is up before it loads it: if the admin's game goes down on that piece, it is marked `crashed` and left out of Place, so one bad model costs one crash and not every run after it (1.8.5, not seen in game yet). Backspace stops. The next run continues with the pieces still missing.
 - Fixed in 1.10.0, not seen in game yet: many furniture pictures came out as a piece-shaped cut of sky. `screencapture` answers one request behind on GTAV Enhanced, so the picture with the piece and the one without were swapped. The furniture and ped booths now share one stage (`client/stage.lua`) that asks twice, as the vehicle booth does, and hangs the same pink sheet behind the piece. Pictures taken before 1.10.0 are not redone on their own.
+- The subject is lit from every side: eight lamps around it on top of the midday sun (1.10.1, `LIGHT` and `LAMPS` in `client/stage.lua`).
 - The DPS HUD and the panel are put away before the first picture and come back when the run ends.
 
 **Map flyover**

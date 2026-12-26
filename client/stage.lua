@@ -16,7 +16,7 @@ local Stage = { SPOT = SPOT }
 StudioC.Stage = Stage
 
 local on, stopAsked = false, false
-local cam, back, backH, wasGod, sheet, fov
+local cam, back, backH, wasGod, sheet, lamps, fov
 local cutWait
 
 RegisterNUICallback('stageCutDone', function(d, cb)
@@ -38,6 +38,21 @@ local function drawSheet()
     end
 end
 
+-- Light from every side, so no side of the subject is left in shadow by the midday sun. Each row
+-- is a direction as the camera sees it (right, up, towards the camera) and its share of LIGHT.
+local LIGHT = 3.0
+local LAMPS = {
+    { -0.8, 0.3, 0.9, 1.0 }, { 0.8, 0.3, 0.9, 1.0 },     -- front left, front right
+    { -1.0, 0.0, -0.1, 0.7 }, { 1.0, 0.0, -0.1, 0.7 },   -- left, right
+    { 0.0, 1.0, 0.1, 0.5 }, { 0.0, -1.0, 0.5, 0.8 },     -- above (the sun does most of it), below
+    { -0.6, 0.4, -0.9, 0.7 }, { 0.6, 0.4, -0.9, 0.7 },   -- behind left, behind right
+}
+
+local function drawLamps()
+    if not lamps then return end
+    for _, l in ipairs(lamps) do DrawLightWithRange(l.x, l.y, l.z, 255, 255, 255, l.range, l.power) end
+end
+
 local function restore()
     RenderScriptCams(false, false, 0, true, true)
     if cam then DestroyCam(cam, false); cam = nil end
@@ -55,7 +70,7 @@ function Stage.Stopped() return stopAsked end
 ---Sets the stage up: the admin hidden and safe, midday, clear sky, no HUD. False when it is in use.
 function Stage.Open()
     if on then return false end
-    on, stopAsked, sheet = true, false, nil
+    on, stopAsked, sheet, lamps = true, false, nil, nil
     StudioC.SetBusy(true)   -- also puts the DPS HUD away (client/panel.lua)
     local ped = cache.ped
     back, backH = GetEntityCoords(ped), GetEntityHeading(ped)
@@ -79,6 +94,7 @@ function Stage.Open()
             SetWeatherTypeNowPersist('EXTRASUNNY')
             SetRainLevel(0.0)
             drawSheet()
+            drawLamps()
             for _, c in ipairs({ 177, 194, 199, 200, 322 }) do DisableControlAction(0, c, true) end   -- Esc never opens the pause menu
             if IsDisabledControlJustPressed(0, 194) or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then stopAsked = true end
             Wait(0)
@@ -106,6 +122,12 @@ function Stage.Frame(centre, dir, size, angle, fill)
     local halfW = halfH * 3.8
     local mid = pos + fwd * far
     sheet = { mid - right * halfW + up * halfH, mid + right * halfW + up * halfH, mid + right * halfW - up * halfH, mid - right * halfW - up * halfH }
+    local away = math.max(1.0, size) * 1.1
+    lamps = {}
+    for i, l in ipairs(LAMPS) do
+        local p = centre + (right * l[1] + up * l[2] - fwd * l[3]) * away
+        lamps[i] = { x = p.x, y = p.y, z = p.z, range = away * 3.0, power = LIGHT * l[4] }
+    end
 end
 
 function Stage.Progress(title, i, total, perMs)
