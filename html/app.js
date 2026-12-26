@@ -492,7 +492,7 @@
   // The vehicle booth's cut.
   function carShot(model, dataUri, bareUri) { cutShot(model, dataUri, bareUri, { W: 1920, H: 1080, w: 960, h: 540, quality: 0.86, done: 'carCropDone' }); }
   // The cut for furniture and peds (client/stage.lua). `out` is the finished picture's size.
-  function stageShot(model, dataUri, bareUri, out) { cutShot(model, dataUri, bareUri, { W: 960, H: 540, w: out.w, h: out.h, quality: out.quality, fine: true, done: 'stageCutDone' }); }
+  function stageShot(model, dataUri, bareUri, out) { cutShot(model, dataUri, bareUri, { W: 960, H: 540, w: out.w, h: out.h, quality: out.quality, fine: true, whole: out.whole === true, done: 'stageCutDone' }); }
   // Two shots of the same 16:9 view, with and without the subject, in front of a flat pink sheet.
   // What changed is the subject; the rest becomes clear.
   // `fine` is for thin things (flower stems, hair, chair legs) and glass: the outline is not
@@ -558,7 +558,9 @@
             const x = i % W, y = (i - x) / W;
             for (let dy = -2; dy <= 2 && !id; dy++) for (let dx = -2; dx <= 2 && !id; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) id = lab[yy * W + xx]; }
           }
-          if (!id || sizes[id] < big / (fine ? 200 : 10)) v = 0;
+          if (!id || sizes[id] < big / (fine && !o0.whole ? 200 : 10)) v = 0;
+          // the stage frames its subject in the middle: what sits far to the side is a message on screen
+          if (fine && Math.abs(i % W - W / 2) > H * 0.55) v = 0;
         }
         al[i] = v;
       }
@@ -577,6 +579,10 @@
         }
         fin[i] = m;
       }
+      // Narrow gaps, as between fingers, are too blurred to read as bare sheet, but they are still
+      // mostly its pink. They count as outline too.
+      const gap = new Uint8Array(W * H);
+      if (fine) for (let i = 0, o = 0; i < W * H; i++, o += 4) if (Math.min(px[o], px[o + 2]) - px[o + 1] > sheet * 0.42) gap[i] = 1;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x, v = fin[i], o = i * 4;
         px[o + 3] = v;
@@ -584,7 +590,7 @@
         let edge = false;
         for (let dy = -3; dy <= 3 && !edge; dy++) for (let dx = -3; dx <= 3; dx++) {
           const xx = x + dx, yy = y + dy;
-          if (xx < 0 || yy < 0 || xx >= W || yy >= H || fin[yy * W + xx] === 0) { edge = true; break; }
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H || fin[yy * W + xx] === 0 || gap[yy * W + xx]) { edge = true; break; }
         }
         // Beside the outline any pink goes. Further in, only what is the sheet's own hue (red
         // and blue near equal, green far below): the sheet seen through glass. No booth paint
@@ -596,6 +602,8 @@
             const clear = 1 - Math.min(1, spill / sheet);
             px[o + 3] = Math.round(v * clear);
             for (let k = 0; k < 3; k++) px[o + k] = clear < 0.05 ? 0 : (px[o + k] - bare[o + k] * gain[k] * (1 - clear)) / clear;
+            const rest = Math.min(px[o], px[o + 2]) - px[o + 1];   // what pink is still left beside the outline
+            if (edge && rest > 0) { px[o] -= rest; px[o + 2] -= rest; }
           }
         } else if (edge ? spill > 12 : (spill > 24 && Math.abs(px[o] - px[o + 2]) < 0.3 * Math.max(px[o], px[o + 2]))) {
           px[o] -= spill; px[o + 2] -= spill;

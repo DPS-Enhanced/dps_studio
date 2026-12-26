@@ -7,7 +7,7 @@ StudioC = StudioC or {}
 
 local APPEARANCE = 'dps_appearance'
 local FOV = 24.0
-local OUT = { w = 384, h = 384, quality = 0.85 }
+local OUT = { w = 384, h = 384, quality = 0.85, whole = true }
 local IDLE = 'move_m@generic'
 -- a ped faces +Y: the camera stands in front, a little to one side, just above the middle
 local DIR = vec3(-math.sin(math.rad(18.0)), math.cos(math.rad(18.0)), 0.06)
@@ -69,8 +69,12 @@ function StudioC.PedBooth(models)
             skipped = skipped + 1
             print(('[dps-studio] ped %s: %s, skipped'):format(model, why == 'empty' and 'nothing in the frame' or 'will not load'))
         end
-        local ped = IsModelInCdimage(hash) and IsModelAPed(hash) and pcall(lib.requestModel, hash, 12000)
-            and CreatePed(4, hash, at.x, at.y, at.z, 0.0, false, false) or 0
+        local ped = 0
+        if IsModelInCdimage(hash) and IsModelAPed(hash) and pcall(lib.requestModel, hash, 12000) then
+            -- a broken ped makes the game throw here (seen: mp_f_boatstaff_01, 26 December 2026)
+            local made, made2 = pcall(CreatePed, 4, hash, at.x, at.y, at.z, 0.0, false, false)
+            if made then ped = made2 or 0 else print(('[dps-studio] ped %s: %s'):format(model, tostring(made2):sub(1, 160))) end
+        end
         if ped == 0 then
             skip('failed')
         else

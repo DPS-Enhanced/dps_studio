@@ -40,7 +40,7 @@ end
 
 -- Light from every side, so no side of the subject is left in shadow by the midday sun. Each row
 -- is a direction as the camera sees it (right, up, towards the camera) and its share of LIGHT.
-local LIGHT = 3.0
+local LIGHT = 7.0
 local LAMPS = {
     { -0.8, 0.3, 0.9, 1.0 }, { 0.8, 0.3, 0.9, 1.0 },     -- front left, front right
     { -1.0, 0.0, -0.1, 0.7 }, { 1.0, 0.0, -0.1, 0.7 },   -- left, right
@@ -147,7 +147,8 @@ end
 local function isShot(v) return type(v) == 'string' and v:find('^data:image') ~= nil end
 
 ---Takes the subject with and without itself in view and cuts it out.
----`out` is { w, h, quality }: the size of the finished picture.
+---`out` is { w, h, quality, whole }: the size of the finished picture. `whole` says the subject is
+---one piece, so anything small beside it (a message on screen) is thrown away.
 ---Returns the picture (base64), 'empty' when the frame held nothing, or false.
 function Stage.Picture(model, ent, out)
     local b64 = false
