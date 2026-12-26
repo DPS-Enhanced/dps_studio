@@ -468,6 +468,20 @@ RegisterNUICallback('close', function(_, cb)
     cb({ ok = true })
 end)
 
+-- Leave game: Studio holds Esc, so the pause menu is not there to leave with. The player is put
+-- back first, and the server is given a moment to see it, so they are not saved up in a shell.
+RegisterNUICallback('quit', function(_, cb)
+    cb({ ok = true })
+    CreateThread(function()
+        if pv.on then previewStop() end
+        if StudioC.IplVisiting() then StudioC.IplLeave() end
+        pick, tab = nil, 'rooms'
+        hide()
+        Wait(2000)
+        TriggerServerEvent('dps-studio:leaveGame')
+    end)
+end)
+
 RegisterNUICallback('tab', function(d, cb)
     if StudioC.Unlight then StudioC.Unlight() end
     tab = d.tab or tab
@@ -963,6 +977,18 @@ local function hud(inUse, now)
     if GetResourceState('dps_hud') == 'started' then exports.dps_hud:Away('studio', away) end
 end
 
+-- Writes to the game log what an Esc press met: who held it, and whether the pause menu opened.
+-- "held by studio no" with "pause menu no" means something other than Studio stopped it.
+local function escPressed(focused, isOpen, sinceFocus)
+    local busy, off = StudioC.busy or false, not IsControlEnabled(0, 200)
+    local held = focused or isOpen or busy or sinceFocus < 800
+    SetTimeout(600, function()
+        local function yes(v) return v and 'yes' or 'no' end
+        print(('[dps-studio] esc: held by studio %s (panel %s, tool %s, a screen %s) | already off %s | pause menu %s'):format(
+            yes(held), yes(isOpen), yes(busy), yes(focused), yes(off), yes(IsPauseMenuActive())))
+    end)
+end
+
 CreateThread(function()
     local wasFocused, focusLost = false, 0
     while true do
@@ -977,6 +1003,7 @@ CreateThread(function()
             local focused = IsNuiFocused()
             if focused then wasFocused = true
             elseif wasFocused then wasFocused, focusLost = false, now end
+            if IsControlJustPressed(0, 200) or IsDisabledControlJustPressed(0, 200) then escPressed(focused, open, now - focusLost) end
             if focused or open or StudioC.busy or now - focusLost < 800 then
                 DisableControlAction(0, 199, true)   -- P, pause
                 DisableControlAction(0, 200, true)   -- Esc, pause
