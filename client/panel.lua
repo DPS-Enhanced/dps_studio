@@ -81,13 +81,12 @@ local function clearShell()
 end
 
 -- DPS 2026-12-20 (Damon): a shell is a prop, so the game lights it like outdoors. While walking
--- one, dps_core holds the clock at midnight with clear weather and no rain for this player only,
--- so no sun or rain gets into a closed room.
+-- one, dps_core turns off the sun, the moon and the rain for this player only.
 local sealed = false
 local function seal(on)
     if sealed == on then return end
     sealed = on
-    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync', 0)
+    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync')
 end
 
 local function previewStart()
@@ -929,11 +928,25 @@ end)
 -- or for staff who have not touched Studio in the last two minutes.
 function StudioC.Touch() StudioC.activeUntil = GetGameTimer() + 120000 end
 
+-- The DPS HUD is away while Studio is in use: the panel, and every tool that places, edits or walks.
+-- It is done here and not in each tool, so no way out can forget to bring it back. It waits a moment
+-- before it comes back, so it does not blink between the panel and a tool.
+local hudAway, usedAt = false, 0
+local function hud(inUse, now)
+    if inUse then usedAt = now end
+    local away = inUse or (hudAway and now - usedAt < 500)
+    if away == hudAway then return end
+    hudAway = away
+    if GetResourceState('dps_hud') == 'started' then exports.dps_hud:Away('studio', away) end
+end
+
 CreateThread(function()
     local wasFocused, focusLost = false, 0
     while true do
         local now = GetGameTimer()
-        if open or StudioC.busy then StudioC.activeUntil = now + 120000 end
+        local inUse = open or StudioC.busy or false
+        hud(inUse, now)
+        if inUse then StudioC.activeUntil = now + 120000 end
         if (StudioC.activeUntil or 0) <= now then
             wasFocused = false
             Wait(250)
