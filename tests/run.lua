@@ -27,6 +27,30 @@ local sh = Studio.ParseShells(shellsSrc)
 check('shells: only the block, no comments, no dups', #sh == 2 and sh[1] == 'a' and sh[2] == 'b')
 check('shells: nil gives empty', #Studio.ParseShells(nil) == 0)
 
+-- where to stand in a shell
+do
+    local function level(z, walls, n)
+        local t = {}
+        for i = 1, n do t[i] = { x = i + 0.0, y = 0.0, z = z + 1.0, walls = walls, clear = true } end
+        return t
+    end
+    local function join(...) local t = {}; for _, l in ipairs({ ... }) do for _, s in ipairs(l) do t[#t + 1] = s end end return t end
+    local r, rooms = Studio.RankFloors(join(level(0.0, 8, 9), level(3.0, 8, 9)), 0.0)
+    check('floor: the gap under a house is not the first choice', r[1].z == 4.0 and r[2].z == 1.0 and rooms == 2)
+    r, rooms = Studio.RankFloors(join(level(0.5, 2, 20), level(3.0, 8, 9)), 0.0)
+    check('floor: a floor with walls beats an open one', r[1].z == 4.0 and rooms == 1)
+    r = Studio.RankFloors(join(level(0.2, 8, 9), level(3.2, 8, 9)), 0.0)
+    check('floor: two storeys start downstairs, near the middle', r[1].z == 1.2 and r[1].x == 5.0)
+    r = Studio.RankFloors(level(0.0, 8, 5), 0.0)
+    check('floor: the only floor is used, bottom or not', #r == 5 and r[1].inside)
+    local tight = level(0.2, 8, 3); tight[2].clear = false
+    check('floor: not against a wall', Studio.RankFloors(tight, 0.0)[1].x ~= 2.0)
+    r, rooms = Studio.RankFloors(level(0.2, 0, 4), 0.0)
+    check('floor: an open shell still gets a spot', #r == 4 and not r[1].inside and rooms == 0)
+    r, rooms = Studio.RankFloors({}, 0.0)
+    check('floor: none gives none', #r == 0 and rooms == 0)
+end
+
 -- shell photos: two closed rooms side by side, 6 x 6 each, with a wall between them at x = 6
 do
     local pts, clear = {}, {}

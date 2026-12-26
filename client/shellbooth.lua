@@ -18,33 +18,14 @@ local TRIES <const> = 4
 
 local function valid(name) return type(name) == 'string' and #name <= 64 and name:match('^[%w_%-]+$') ~= nil end
 
----What stands in the way on a straight line, or nil. Only the world and props count.
-local function ray(a, b)
-    local _, hit, pos = GetShapeTestResult(StartExpensiveSynchronousShapeTestLosProbe(a.x, a.y, a.z, b.x, b.y, b.z, 1 | 16, cache.ped, 7))
-    return hit == 1 and pos or nil
-end
+local ray = StudioC.Ray
 
----Every floor spot inside, on every storey: a floor with a ceiling 2 to 7 m above it.
+---The floor spots in rooms, on every storey (client/floor.lua). An open shell has none with walls
+---round them, so there all of them count.
 local function floorSpots(at, mn, mx)
-    local step = math.max(0.9, math.sqrt((mx.x - mn.x) * (mx.y - mn.y) / 160))
-    local top, bottom = at.z + mx.z + 1.0, at.z + mn.z - 1.0
-    local out = {}
-    for x = mn.x + 0.5, mx.x - 0.5, step do
-        for y = mn.y + 0.5, mx.y - 0.5, step do
-            local wx, wy = at.x + x, at.y + y
-            local above = ray(vec3(wx, wy, top), vec3(wx, wy, bottom))
-            for _ = 1, 8 do
-                if not above then break end
-                local below = ray(vec3(wx, wy, above.z - 0.3), vec3(wx, wy, bottom))
-                if below and above.z - below.z >= 2.0 and above.z - below.z <= 7.0 then
-                    out[#out + 1] = { x = wx, y = wy, z = below.z + 1.0, roof = above.z }
-                end
-                above = below
-            end
-        end
-        Wait(0)
-    end
-    return out
+    local all, out = StudioC.FloorSpots(at, mn, mx), {}
+    for _, s in ipairs(all) do if s.inside then out[#out + 1] = s end end
+    return #out > 0 and out or all
 end
 
 ---The spots with room for a camera, and a test of whether two spots see each other.
