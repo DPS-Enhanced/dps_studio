@@ -204,7 +204,7 @@ December 2026, for the DPS server on GTAV Enhanced:
 - **`/studio`.** The panel opens with `/studio`. It was `/admin`.
 - **Esc.** Pressing Esc while Studio is in use closes the Studio screen and never opens the game's pause menu.
 - **Leave game (1.10.3).** A button at the bottom of the panel puts you back where you stood and takes you out to the FiveM menu. While Studio is in use, each Esc press is written to the game log with what held it. Not seen in game yet.
-- **Shell notes.** Every listed shell carries a note on their pack, use and type.
+- **Shell notes.** Most listed shells carry a note on their pack, use and type.
 - **Game interiors.** The interior list reads from `bob74_ipl`. Only closed interiors are listed, and each can be used once.
 
 ## Author
