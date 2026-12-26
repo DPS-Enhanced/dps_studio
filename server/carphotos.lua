@@ -40,6 +40,7 @@ local function decode(s)
     end
     return table.concat(out)
 end
+Studio.DecodeB64 = decode   -- also used by server/pedphotos.lua
 
 local function models()
     local ok, reg = pcall(function() return exports.qbx_core:GetVehiclesByName() end)

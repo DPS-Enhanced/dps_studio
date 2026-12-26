@@ -64,6 +64,12 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Pictures are saved on your own server, in `photos/vehicles/<model>.webp`, and handed out from your own web address (see Configuration).
 - Other scripts get a picture with the `getImages({ 'adder', 'sultan' })` export (a table of model to address) or `VehiclePhoto('adder')`, called on Studio's folder name. Studio also provides the name `jg-vehiclestudio`, so a script that asks that resource for `getImages` is answered by Studio.
 
+**Ped photos (1.10.0, not seen in game yet)**
+- One button on the Place tab takes a full-body, cut-out picture of every ped the clothing screen offers. The list comes from [dps_appearance](https://github.com/DPS-Enhanced/dps_appearance) (its `PedModels` export), and its Model cards show the pictures. Without dps_appearance there is no button.
+- The first run does 5 peds as a check. **Backspace** stops a run; the button carries on where it stopped. Crash skip works as it does for vehicles.
+- Pictures are 384 x 384 webp in `photos/peds/<model>.webp`, on your own server and address like the vehicle pictures. The `photos/peds` folder must exist.
+- Other scripts get the list on the game side with the `PedPhotos()` export: `{ base = address, have = { model = version } }`. A picture is at `<base>/<model>.webp`.
+
 **Looks and furniture**
 - Every room holds saved looks (named sets of furniture), up to 12. Make a new look (blank or a copy), rename, switch or delete it.
 - Interior rooms also keep a style per look (bob74_ipl presets: default, full, empty, custom).
@@ -92,6 +98,8 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 
 **Photo booth**
 - The Place tab can take a picture of every library piece. Each piece is placed alone in the sky and photographed twice (with and without it), then cut out and uploaded to Fivemanage. Pieces over 12 m, or pieces that never load or show nothing, are left out of Place. The booth also tells the server which piece is up before it loads it: if the admin's game goes down on that piece, it is marked `crashed` and left out of Place, so one bad model costs one crash and not every run after it (1.8.5, not seen in game yet). Backspace stops. The next run continues with the pieces still missing.
+- Fixed in 1.10.0, not seen in game yet: many furniture pictures came out as a piece-shaped cut of sky. `screencapture` answers one request behind on GTAV Enhanced, so the picture with the piece and the one without were swapped. The furniture and ped booths now share one stage (`client/stage.lua`) that asks twice, as the vehicle booth does, and hangs the same pink sheet behind the piece. Pictures taken before 1.10.0 are not redone on their own.
+- The DPS HUD and the panel are put away before the first picture and come back when the run ends.
 
 **Map flyover**
 - `/mapflyover` flies a top-down camera over every map pack listed in `flyover/targets.json` that has no picture yet. Pictures (1600 x 900 webp) are saved as text files in `flyover/shots/<pack>.txt`. Backspace stops. The next run continues.
@@ -293,7 +301,7 @@ its own. The ones marked "pairs with" do more when both are running.
 8. Start the server. The tables are created on first start.
 
 **SQL tables** (created automatically with `CREATE TABLE IF NOT EXISTS`):
-`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_crowds`.
+`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_pedphotos`, `dps_studio_crowds`.
 
 It also reads `ox_doorlock` (the ox_doorlock table must exist).
 
@@ -312,7 +320,7 @@ There is no config file. These values are at the top of the files. Change them i
 | `server/flyover.lua` | `ACE` | `dps.entityselector` | Permission for `/mapflyover`. |
 | `server/main.lua` | `KEEP_SNAPSHOTS` | `200` | Restorable history snapshots kept per room. |
 | `server/main.lua` | `FM_URL` | Fivemanage base64 upload URL | Where booth pictures are uploaded. |
-| `client/booth.lua` | `SPOT` | `vec3(-2650, -4650, 1250)` | Sky spot used for photos. |
+| `client/stage.lua` | `SPOT` | `vec3(-2650, -4650, 1250)` | Sky spot used for photos. |
 | `client/booth.lua` | `FOV` | `40.0` | Booth camera field of view. |
 | `client/booth.lua` | `BIG` | `12.0` | Pieces larger than this (metres) are not photographed and are left out of Place. |
 | `client/flyover.lua` | `FOV` | `60.0` | Flyover camera field of view. |
