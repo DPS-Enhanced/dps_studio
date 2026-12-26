@@ -5,10 +5,9 @@ StudioPacks = {
     ['K4MB1-EmptyHousingPack'] = {
         -- left out, the player falls through the floor on Enhanced (20 Dec 2026): k4_1story_empty,
         -- k4_2story_empty, k4_3story_empty, k4_4story_empty
+        -- left out, they are only the outside the house builder in dps_housing puts its rooms in, and it
+        -- finds them by name (26 Dec 2026): the 13 k4_box_ shells. Keep the pack running for it
         'k4_apa1_empty', 'k4_apa2_empty', 'k4_apa3_empty',
-        'k4_box_extra_large_1x', 'k4_box_extra_large_2x', 'k4_box_extra_large_3x', 'k4_box_extra_large_4x',
-        'k4_box_large_1x', 'k4_box_large_2x', 'k4_box_large_3x', 'k4_box_large_4x',
-        'k4_box_medium_1x', 'k4_box_medium_2x', 'k4_box_medium_3x', 'k4_box_small_1x', 'k4_box_small_2x',
         'k4_classic6_empty', 'k4_highend6_empty', 'k4_highend7_empty',
         'k4_house12_empty', 'k4_house13_empty', 'k4_house1_empty', 'k4_house2_empty', 'k4_house3_empty',
         'k4_house7_empty', 'k4_house7_empty2', 'k4_house8_empty', 'k4_house9_empty',
