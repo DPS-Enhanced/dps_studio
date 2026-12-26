@@ -87,6 +87,8 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 
 **Shells**
 - Preview any shell in the sky, orbit the camera, and walk inside before you use it.
+- **You start in a room (1.12.0, not seen in game yet).** Studio measures every floor of the shell and starts you where there are walls round you, not in the gap under the house. **H** goes to the next floor first, then to other spots. If a place does not hold you, the next one is tried.
+- **Check all shells (1.12.0, not seen in game yet).** One button stands you in every shell in turn and sees if the floor holds. **Backspace** stops it; the button carries on where it stopped. A shell that takes the game down is marked and left out of later runs. The shell you pick shows its result, and when all are done the button checks the bad ones again. The numbers behind each result are in the game log and in `dps_studio_shellcheck`.
 
 **Inspect**
 - Hold middle mouse to see the model name, type, hash, coordinates, heading and whether you are in an interior. The card stays 8 seconds after release. The last 30 scans are kept in the Inspect tab.
@@ -313,7 +315,7 @@ its own. The ones marked "pairs with" do more when both are running.
 8. Start the server. The tables are created on first start.
 
 **SQL tables** (created automatically with `CREATE TABLE IF NOT EXISTS`):
-`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_pedphotos`, `dps_studio_shellphotos`, `dps_studio_crowds`.
+`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_pedphotos`, `dps_studio_shellphotos`, `dps_studio_shellcheck`, `dps_studio_crowds`.
 
 It also reads `ox_doorlock` (the ox_doorlock table must exist).
 

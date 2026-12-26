@@ -245,31 +245,24 @@ local function floorPoint()
     return vec3(c.x, c.y, pv.minZ + 1.0)
 end
 
--- DPS 2026-10-18: the middle of the shell's box can be outside its rooms (L-shapes, porches).
--- Walk-in spots are floor points with a ceiling 2-7 m above them, nearest the middle first.
-local function rayDown(x, y, z1, z2)
-    local _, hit, pos = GetShapeTestResult(StartExpensiveSynchronousShapeTestLosProbe(x, y, z1, x, y, z2, 1 | 16, cache.ped, 7))
-    return hit == 1 and pos or nil
-end
+-- The middle of the shell's box can be outside its rooms (L-shapes, porches, a box that is too
+-- big), so the floors are measured (client/floor.lua). A shell that was just built can need a
+-- moment before it is solid.
 local function insideSpots()
-    local out = {}
-    if not pv.hash then return out end
     local mn, mx = GetModelDimensions(pv.hash)
-    local step = math.max(1.5, math.max(mx.x - mn.x, mx.y - mn.y) / 24)
-    local top, bottom = BASE.z + mx.z + 1.0, BASE.z + mn.z - 1.0
-    for x = mn.x + 0.75, mx.x - 0.75, step do
-        for y = mn.y + 0.75, mx.y - 0.75, step do
-            local wx, wy = BASE.x + x, BASE.y + y
-            local roof = rayDown(wx, wy, top, bottom)
-            local floor = roof and rayDown(wx, wy, roof.z - 0.3, bottom)
-            if floor and roof.z - floor.z >= 2.0 and roof.z - floor.z <= 7.0 then
-                out[#out + 1] = vec3(wx, wy, floor.z + 1.0)
-            end
-        end
-    end
-    local c = pv.center
-    table.sort(out, function(a, b) return #(a.xy - c.xy) < #(b.xy - c.xy) end)
-    return out
+    local t = GetGameTimer() + 1500
+    local spots, levels
+    repeat
+        spots, levels = StudioC.FloorSpots(BASE, mn, mx)
+        if #spots == 0 then Wait(200) end
+    until #spots > 0 or GetGameTimer() > t
+    return spots, levels
+end
+
+---The ped's own middle is 1 m over its feet, so it goes exactly on the spot. SetEntityCoords would
+---put it 1 m higher, with its head in a low ceiling.
+local function standAt(p)
+    SetEntityCoordsNoOffset(cache.ped, p.x, p.y, p.z + 0.05, false, false, false)
 end
 
 local walkKeys
@@ -280,17 +273,19 @@ local function walk()
     pv.walking = true
     StudioC.SetBusy(true)
     local ped = cache.ped
+    local spots, levels = insideSpots()
+    if not pv.on or not pv.obj then pv.walking = false StudioC.SetBusy(false) return end   -- the preview ended meanwhile
+    pv.spots, pv.spotN = spots, 1
     RenderScriptCams(false, false, 0, true, true)
-    pv.spots, pv.spotN = insideSpots(), 1
-    local p = pv.spots[1] or floorPoint()
+    local p = spots[1] or floorPoint()
     do
         local mn, mx = GetModelDimensions(pv.hash)
-        print(('[dps-studio] walk in %s: %d inside spots, put at %.1f %.1f %.1f, shell floor %.1f top %.1f, size %.1f x %.1f x %.1f, collision loaded %s')
-            :format(tostring(pv.model), #pv.spots, p.x, p.y, p.z, pv.minZ, BASE.z + mx.z, mx.x - mn.x, mx.y - mn.y, mx.z - mn.z,
-                tostring(HasCollisionLoadedAroundEntity(pv.obj))))
+        print(('[dps-studio] walk in %s: %d spots, %d floors with rooms, put at %.1f %.1f %.1f, %s of 8 walls, shell floor %.1f top %.1f, size %.1f x %.1f x %.1f')
+            :format(tostring(pv.model), #spots, levels, p.x, p.y, p.z, tostring(spots[1] and spots[1].walls), pv.minZ, BASE.z + mx.z,
+                mx.x - mn.x, mx.y - mn.y, mx.z - mn.z))
     end
     SetEntityCollision(ped, true, true)
-    SetEntityCoords(ped, p.x, p.y, p.z, false, false, false, false)
+    standAt(p)
     SetEntityVisible(ped, true, false)
     FreezeEntityPosition(ped, false)
     walkKeys()
@@ -310,8 +305,7 @@ local function walk()
                     notify(false, 'No other spot found inside this shell')
                 else
                     pv.spotN = pv.spotN % n + 1
-                    local s = pv.spots[pv.spotN]
-                    SetEntityCoords(cache.ped, s.x, s.y, s.z, false, false, false, false)
+                    standAt(pv.spots[pv.spotN])
                     notify(true, ('Spot %d of %d'):format(pv.spotN, n))
                 end
             elseif IsDisabledControlJustPressed(0, 191) then          -- Enter: back to the panel view
@@ -378,9 +372,11 @@ local function walk()
                             StudioC.SetBusy(false)
                             show('shells')
                         else
-                            local f = (pv.spots and pv.spots[pv.spotN or 1]) or floorPoint()
+                            -- That place did not hold, so the next one is tried.
+                            if #pv.spots > 0 then pv.spotN = pv.spotN % #pv.spots + 1 end
+                            local f = pv.spots[pv.spotN] or floorPoint()
                             print(('[dps-studio] walk in %s: fell through, put back at %.1f %.1f %.1f'):format(tostring(pv.model), f.x, f.y, f.z))
-                            SetEntityCoords(cache.ped, f.x, f.y, f.z, false, false, false, false)
+                            standAt(f)
                         end
                     end
                 end
@@ -765,7 +761,22 @@ RegisterNUICallback('pedBooth', function(d, cb)
     end)
 end)
 
-RegisterNUICallback('shellPhotos', function(_, cb) cb(lib.callback.await('dps-studio:shellPhotos', false) or {}) end)
+RegisterNUICallback('shellPhotos', function(_, cb)
+    local r = lib.callback.await('dps-studio:shellPhotos', false) or {}
+    r.check = lib.callback.await('dps-studio:checkList', false)
+    cb(r)
+end)
+
+RegisterNUICallback('shellCheck', function(d, cb)
+    local list = type(d.models) == 'table' and d.models or {}
+    if #list == 0 then return cb({ ok = false, err = 'Every shell is checked' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        runBooth(StudioC.ShellCheck, list)
+        show('shells')
+    end)
+end)
 
 RegisterNUICallback('shellBooth', function(d, cb)
     local list = type(d.models) == 'table' and d.models or {}

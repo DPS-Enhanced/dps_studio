@@ -341,7 +341,7 @@
       h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
-      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + shellButton();
+      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + checkButton() + shellButton();
     else if (t === 'portals') { const w = S.portals.filter((p) => !p.b).length; h = `<span class="grow">${S.portals.length} portals${w ? ', ' + w + ' waiting for the other side' : ''}.</span><button class="btn pri" data-a="portalNew">New portal: one side at my spot</button>`; }
     else if (t === 'spots') h = `<span class="grow">${S.spots.length} spots, newest first.</span><button class="btn pri" data-a="markSpot">Mark my spot</button>`;
     else if (t === 'doors') h = `<span class="grow">${S.doors.length} doors in the city's lock system.</span><button class="btn pri" data-a="doorNew">New door</button>`;
@@ -510,6 +510,8 @@
         <div class="shots">${keys.map((k, i) => `<button class="${i ? '' : 'on'}" data-a="shellPic" aria-label="${k === 'top' ? 'From above' : 'Picture ' + k}"><img src="${esc(shellPic(model, k))}" alt="" loading="lazy"></button>`).join('')}</div>`;
     }
     if (about) out += `<p>${esc(about)}</p>`;
+    const floor = P.check && CHECK_TEXT[P.check[model]];
+    if (floor) out += `<p>${floor}</p>`;
     if (!h && why) out += `<p>No picture: ${why === 'crashed' ? 'the game went down when the booth loaded this shell. Walking inside may crash your game.' : why === 'nofloor' ? 'the booth found no floor inside.' : why === 'empty' ? 'nothing showed in the view.' : 'the game would not load it.'}</p>`;
     return out;
   }
@@ -519,7 +521,22 @@
     const need = shellNeed().length;
     return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;Take photos · ${need.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every shell has photos</span>';
   }
-  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about) } : null; if (S.shown && S.tab === 'shells') render(true); }); }
+  // The shell check (client/shellcheck.lua): stands you in every shell and sees if the floor holds.
+  const CHECK_TEXT = { ok: 'Floor checked: it holds.', open: 'Floor checked: it holds, but there are few walls round the spot.', spot: 'Floor checked: it holds in some places only.',
+    falls: 'Floor checked: you fall through it.', nofloor: 'Floor checked: nothing solid to stand on.', failed: 'Floor check: the game would not load this shell.', crashed: 'Floor check: the game went down on this shell. Walking inside may crash your game.' };
+  // The shells not checked yet. When all are, the bad ones, to check again after a fix.
+  function checkNeed() {
+    if (!S.boot || !S.shellPics || !S.shellPics.check) return { list: [], again: false };
+    const C = S.shellPics.check, fresh = S.boot.shells.filter((m) => !C[m]);
+    return fresh.length ? { list: fresh, again: false } : { list: S.boot.shells.filter((m) => C[m] !== 'ok' && C[m] !== 'crashed'), again: true };
+  }
+  function checkButton() {
+    if (!S.boot || !S.shellPics || !S.shellPics.check) return '';
+    const { list, again } = checkNeed();
+    if (!list.length) return '<span class="badge on">Every shell checked</span>';
+    return `<button class="btn" data-a="shellCheck"><i class="fa-solid fa-list-check"></i>&nbsp;${again ? `Check the ${list.length} bad ones again` : `Check all shells · ${list.length.toLocaleString('en-US')} to go`}</button>`;
+  }
+  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about), check: p.check ? obj(p.check) : null } : null; if (S.shown && S.tab === 'shells') render(true); }); }
   // How bright a plain shot came out, so the booth can turn its lamps up or down.
   function stageLook(model, dataUri) {
     const img = new Image();
@@ -951,6 +968,14 @@
         big.src = small.src;
         box.querySelectorAll('.shots button').forEach((b) => b.classList.toggle('on', b === el));
         return;
+      }
+      case 'shellCheck': {
+        const { list } = checkNeed();
+        if (!list.length) return;
+        const mins = Math.ceil(list.length * 5 / 60);
+        const text = `${list.length.toLocaleString('en-US')} shells, about ${mins} minutes. The panel closes, and you are stood in each shell to see if the floor holds. Leave the game running. Backspace stops it, and it carries on next time.`;
+        if (!await confirmBox('Check shells', text, 'Start')) return;
+        post('shellCheck', { models: list }).then((r) => result(r)); return;
       }
       case 'shellBooth': {
         const need = shellNeed();

@@ -683,6 +683,52 @@ function Studio.ParsePosLine(line)
     return { kind = 'pos', at = at, by = by, label = '', x = tonumber(x), y = tonumber(y), z = tonumber(z), h = tonumber(h), street = '', zone = '' }
 end
 
+---Puts the floor spots of a shell in order, the best place to stand first. `spots` are
+---{ x, y, z, walls (0 to 8 sides with a wall), clear (room to stand) }. A spot with walls on six
+---sides is in a room. A floor at the very bottom of the shell can be the ground under the house, so
+---it comes after the other floors with rooms. The list starts with one spot of each floor.
+---@param bottom number the bottom of the shell's box
+---@return table[] spots each with `inside` and `level` added
+---@return integer levels how many floors have rooms
+function Studio.RankFloors(spots, bottom)
+    local byZ, levels = {}, {}
+    for i, s in ipairs(spots) do s.inside = s.walls >= 6; byZ[i] = s end
+    table.sort(byZ, function(a, b) return a.z < b.z end)
+    for i, s in ipairs(byZ) do
+        if i == 1 or s.z - byZ[i - 1].z > 0.4 then levels[#levels + 1] = { z = s.z, inside = 0, x = 0.0, y = 0.0 } end
+        local l = levels[#levels]
+        l[#l + 1] = s
+        if s.inside then l.inside, l.x, l.y = l.inside + 1, l.x + s.x, l.y + s.y end
+    end
+    local most, rooms = 0, 0
+    for _, l in ipairs(levels) do most = math.max(most, l.inside) end
+    for _, l in ipairs(levels) do
+        local good = l.inside > 0 and l.inside >= math.max(2, most * 0.15)
+        if good then rooms = rooms + 1 end
+        l.rank = not good and 3 or l.z - 1.0 - bottom < 0.15 and 2 or 1
+        if l.inside > 0 then
+            l.x, l.y = l.x / l.inside, l.y / l.inside
+        else
+            for _, s in ipairs(l) do l.x, l.y = l.x + s.x / #l, l.y + s.y / #l end
+        end
+        for _, s in ipairs(l) do s.far = (s.x - l.x) ^ 2 + (s.y - l.y) ^ 2 end
+        table.sort(l, function(a, b)
+            if a.inside ~= b.inside then return a.inside end
+            if a.clear ~= b.clear then return a.clear end
+            return a.far < b.far
+        end)
+    end
+    table.sort(levels, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        if a.rank == 3 and a.inside ~= b.inside then return a.inside > b.inside end
+        return a.z < b.z
+    end)
+    local out = {}
+    for n, l in ipairs(levels) do l[1].level = n; out[#out + 1] = l[1] end
+    for n, l in ipairs(levels) do for i = 2, #l do l[i].level = n; out[#out + 1] = l[i] end end
+    return out, rooms
+end
+
 ---Where the shell booth stands: the fewest spots that between them see the whole inside.
 ---`points` are floor spots { x, y, z }, `clear[i]` says a camera fits at i, and `sees(i, j)` that
 ---nothing solid is between two of them. Each view takes in the most spots not seen yet, so a
