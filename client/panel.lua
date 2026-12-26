@@ -693,6 +693,15 @@ RegisterNUICallback('thumbs', function(_, cb) cb(lib.callback.await('dps-studio:
 
 RegisterNUICallback('hide', function(d, cb) cb(call('dps-studio:hide', d.model, d.on == true)) end)
 
+-- A booth that breaks half way must not leave the admin hanging in the sky with no HUD.
+local function runBooth(booth, list)
+    local ok, err = pcall(booth, list)
+    if ok then return end
+    print(('[dps-studio] the booth stopped on an error: %s'):format(tostring(err)))
+    StudioC.Stage.Close()
+    lib.notify({ type = 'error', description = 'The booth stopped on an error. What it took so far is saved. Press the button again to carry on.' })
+end
+
 RegisterNUICallback('booth', function(d, cb)
     local list = type(d.models) == 'table' and d.models or {}
     if #list == 0 then return cb({ ok = false, err = 'Every piece here already has a picture' }) end
@@ -700,7 +709,7 @@ RegisterNUICallback('booth', function(d, cb)
     leave()
     cb({ ok = true })
     CreateThread(function()
-        StudioC.Booth(list)
+        runBooth(StudioC.Booth, list)
         show('place')
     end)
 end)
@@ -737,7 +746,7 @@ RegisterNUICallback('pedBooth', function(d, cb)
     leave()
     cb({ ok = true })
     CreateThread(function()
-        StudioC.PedBooth(list)
+        runBooth(StudioC.PedBooth, list)
         show('place')
     end)
 end)
