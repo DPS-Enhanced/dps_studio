@@ -181,6 +181,7 @@ December 2026, version 1.8.0:
 
 December 2026, for the DPS server on GTAV Enhanced:
 
+- **Sixty more empty shells (26 December, 1.10.4).** Fifteen apartments, from a studio to a penthouse, from the `ajd-apartment-shells` pack ([AJTheDev](https://github.com/AlexJamesDean/ajd-free-fivem-apartment-shells)), and 45 low, mid and high end homes from the `unfurnished-shells` pack ([Geckomacabre](https://github.com/Geckomacabre/unfurnished-shells)). The packs are not part of this repo. Not seen in game yet.
 - **Eight prop packs in the Place list (26 December, 1.9.0).** Second hand furniture, wall art, Boho bathroom, Kawaii, picnic and garden, a beach coffee bar, daybeds and a coffin table: 217 pieces, each under the right heading. `tools/build_library.py --add` puts a new pack in the list without a full rebuild. Not seen in game yet.
 - **No more flashing, and no HUD (26 December, 1.8.8).** Studio asked to hold the clock at midnight inside a shell, the game pulled it back, and the light flashed between the two. Studio no longer asks. The DPS HUD is away while the panel is open and while you place, edit or walk. Going to a place yourself keeps it, because you need the map. Not seen in game yet.
 - **No rain in the booths (21 December, 1.8.4).** Both photo booths cleared the rain once at the start and nothing held the weather after that, so rain or a storm came back mid run. Both now set a clear sky and no rain every frame, for the admin taking the pictures only, and hand the weather back at the end. Not seen in game yet.
@@ -203,7 +204,7 @@ December 2026, for the DPS server on GTAV Enhanced:
 - **`/studio`.** The panel opens with `/studio`. It was `/admin`.
 - **Esc.** Pressing Esc while Studio is in use closes the Studio screen and never opens the game's pause menu.
 - **Leave game (1.10.3).** A button at the bottom of the panel puts you back where you stood and takes you out to the FiveM menu. While Studio is in use, each Esc press is written to the game log with what held it. Not seen in game yet.
-- **Shell notes.** All 216 shells now carry a note on their pack, use and type.
+- **Shell notes.** Most listed shells carry a note on their pack, use and type.
 - **Game interiors.** The interior list reads from `bob74_ipl`. Only closed interiors are listed, and each can be used once.
 
 ## Author

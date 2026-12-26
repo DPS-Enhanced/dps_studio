@@ -91,6 +91,24 @@ StudioPacks = {
     ['Shell5'] = { 'pata_shell5' },
     ['furnished_shells'] = { 'furnitured_lowapart', 'furnitured_motel' },
     ['shell_store3'] = { 'shell_store3' },
+    ['ajd-apartment-shells'] = {
+        'ajd_apt_studio_s', 'ajd_apt_studio_m', 'ajd_apt_studio_l',
+        'ajd_apt_one_bed_s', 'ajd_apt_one_bed_m', 'ajd_apt_one_bed_l',
+        'ajd_apt_two_bed_s', 'ajd_apt_two_bed_m', 'ajd_apt_two_bed_l',
+        'ajd_apt_three_bed_s', 'ajd_apt_three_bed_m', 'ajd_apt_three_bed_l',
+        'ajd_apt_penthouse_s', 'ajd_apt_penthouse_m', 'ajd_apt_penthouse_l',
+    },
+    ['unfurnished-shells'] = {
+        'shell_low_apartment1', 'shell_low_apartment2', 'shell_low_duo_01', 'shell_low_duo_02', 'shell_low_duo_03',
+        'shell_low_duo_04', 'shell_low_flat_01', 'shell_low_flat_02', 'shell_low_flat_03', 'shell_low_flat_04',
+        'shell_low_motel', 'shell_low_row_01', 'shell_low_row_02', 'shell_low_studio', 'shell_low_trailer',
+        'shell_mid_bungalow', 'shell_mid_duo_01', 'shell_mid_duo_02', 'shell_mid_duo_03', 'shell_mid_flat_01',
+        'shell_mid_flat_02', 'shell_mid_house2', 'shell_mid_house3', 'shell_mid_loft', 'shell_mid_row_01',
+        'shell_mid_row_02', 'shell_mid_row_03', 'shell_mid_row_04', 'shell_mid_row_05', 'shell_mid_townhouse',
+        'shell_high_condo', 'shell_high_duo_01', 'shell_high_duo_02', 'shell_high_duo_03', 'shell_high_estate',
+        'shell_high_flat_01', 'shell_high_flat_02', 'shell_high_mansion', 'shell_high_penthouse', 'shell_high_row_01',
+        'shell_high_row_02', 'shell_high_row_03', 'shell_high_row_04', 'shell_high_row_05', 'shell_high_villa',
+    },
     -- the lab shells that come with qs-drugs-creator and the interiors that come with qs-motorhome
     ['K4MB1-QuasarDrugs'] = { 'k4mb1_basement5_shell', 'shell_coke1', 'shell_weed' },
     ['K4MB1-Motorhomes'] = { 'container2_shell', 'default_housing3_k4mb1' },
@@ -130,6 +148,7 @@ local packNames = {
     ['qs_modern_garages_living'] = 'Quasar garages', ['jordqn_free_shells'] = 'Jordqn free shells',
     ['dc_hotelshell'] = 'DC hotel', ['Shell5'] = 'Pata shell', ['dps_housing'] = 'K4MB1 Starter pack',
     ['furnished_shells'] = 'Furnished shells', ['shell_store3'] = 'Store shell',
+    ['ajd-apartment-shells'] = 'AJD apartments', ['unfurnished-shells'] = 'Unfurnished shells',
 }
 
 ---The pack a shell comes from, as a short name; nil if it is in no listed pack.
