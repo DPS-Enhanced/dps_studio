@@ -70,6 +70,13 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Pictures are 384 x 384 webp in `photos/peds/<model>.webp`, on your own server and address like the vehicle pictures. The `photos/peds` folder must exist.
 - Other scripts get the list on the game side with the `PedPhotos()` export: `{ base = address, have = { model = version } }`. A picture is at `<base>/<model>.webp`.
 
+**Shell photos (1.11.0, not seen in game yet)**
+- One button on the Shells tab takes pictures of the inside of every shell. Many shells are sealed boxes, so the camera goes inside: up to four views, picked so that between them they see every room, and one from above with the roof left out.
+- The booth brings its own lamps and takes a picture again with more or less light until it is neither dark nor washed out.
+- The first run does 10 shells as a check. **Backspace** stops a run; the button carries on where it stopped. Crash skip works as it does for vehicles. A shell with no floor to stand on is left out and says so.
+- The list shows the first picture. The shell you pick shows a large one, a row of small ones to click, and a short line: the number of rooms, when `dps_housing` knows it, then the type and whether it is furnished.
+- Pictures are webp in `photos/shells/<model>_1.webp` to `_4.webp` and `<model>_top.webp`, on your own server and address. The `photos/shells` folder must exist.
+
 **Looks and furniture**
 - Every room holds saved looks (named sets of furniture), up to 12. Make a new look (blank or a copy), rename, switch or delete it.
 - Interior rooms also keep a style per look (bob74_ipl presets: default, full, empty, custom).
@@ -305,7 +312,7 @@ its own. The ones marked "pairs with" do more when both are running.
 8. Start the server. The tables are created on first start.
 
 **SQL tables** (created automatically with `CREATE TABLE IF NOT EXISTS`):
-`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_pedphotos`, `dps_studio_crowds`.
+`dps_studio_rooms`, `dps_studio_history`, `dps_studio_spots`, `dps_studio_thumbs`, `dps_studio_hidden`, `dps_studio_doors`, `dps_studio_meta`, `dps_studio_portals`, `dps_studio_carphotos`, `dps_studio_pedphotos`, `dps_studio_shellphotos`, `dps_studio_crowds`.
 
 It also reads `ox_doorlock` (the ox_doorlock table must exist).
 

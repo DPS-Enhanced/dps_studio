@@ -765,6 +765,20 @@ RegisterNUICallback('pedBooth', function(d, cb)
     end)
 end)
 
+RegisterNUICallback('shellPhotos', function(_, cb) cb(lib.callback.await('dps-studio:shellPhotos', false) or {}) end)
+
+RegisterNUICallback('shellBooth', function(d, cb)
+    local list = type(d.models) == 'table' and d.models or {}
+    if #list == 0 then return cb({ ok = false, err = 'Every shell already has pictures' }) end
+    if GetResourceState('screencapture') ~= 'started' then return cb({ ok = false, err = 'The shell booth needs screencapture running' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        runBooth(StudioC.ShellBooth, list)
+        show('shells')
+    end)
+end)
+
 RegisterNUICallback('carBooth', function(d, cb)
     local list = type(d.models) == 'table' and d.models or {}
     if #list == 0 then return cb({ ok = false, err = 'Every vehicle already has a picture' }) end
