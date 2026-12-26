@@ -24,7 +24,7 @@
 
   const S = { tab: 'rooms', boot: null, rooms: [], spots: [], portals: [], hist: [], scans: [], here: null, pick: null,
               items: [], sel: -1, open: false, chip: { place: 'all', lib: 'lighting', shells: 'all', spots: 'all' }, q: {}, shellTimer: null, shown: false, pv: null,
-              src: 'decorate', lib: null, bad: new Set(), more: 0, pieces: [], thumbs: {}, hidden: {}, showHidden: false, cars: null,
+              src: 'decorate', lib: null, bad: new Set(), more: 0, pieces: [], thumbs: {}, hidden: {}, showHidden: false, cars: null, shellPics: null,
               shellSrc: 'shells', ipls: null, iplStyle: {}, styling: null, doors: [], pickers: null, acc: {} };
   const iplLabel = (exp) => { if (/^at:/.test(exp || '')) return 'a place in the world (' + exp.slice(3) + ')'; const e = (S.ipls || []).find((x) => x.export === exp); return e ? e.label : exp; };
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};   // an empty Lua table arrives as []
@@ -190,7 +190,8 @@
       else if (owner) { rt = `<span class="badge">Taken by ${esc(owner.label)}</span>`; if (S.pick) cls = ' taken'; }
     } else if (tab === 'shells') {
       const m = it.meta;
-      thumb = `<i class="fa-solid ${m && m.use === 'garage' ? 'fa-warehouse' : m && m.use === 'business' ? 'fa-briefcase' : 'fa-cube'}"></i>`;
+      const pic = shellPic(it.model, '1');
+      thumb = pic ? `<img class="full" src="${esc(pic)}" alt="" loading="lazy">` : `<i class="fa-solid ${m && m.use === 'garage' ? 'fa-warehouse' : m && m.use === 'business' ? 'fa-briefcase' : 'fa-cube'}"></i>`;
       nm = `<code>${esc(it.model)}</code>`; mt = m ? `${esc(m.pack)} · ${esc(m.type)} · ${m.furnished ? 'furnished' : 'empty'}${m.note ? ' · ' + esc(m.note) : ''}` : 'no type yet';
       rt = `<span class="badge">${i + 1}</span>`;
     } else if (tab === 'inspect') {
@@ -271,7 +272,7 @@
     }
     if (tab === 'shells') {
       const pick = S.pick ? `<p>Walk inside, find where people should arrive, face into the room and press <kbd>G</kbd>.</p>` : '';
-      return `<div class="det">${pick}<div class="acts"><button class="pri" data-a="walk">Walk inside <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button><button data-a="stop">Stop preview</button></div></div>`;
+      return `<div class="det">${shellPics(it.model)}${pick}<div class="acts"><button class="pri" data-a="walk">Walk inside <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button><button data-a="stop">Stop preview</button></div></div>`;
     }
     if (tab === 'inspect') {
       const v4 = `vector4(${f2(it.x)}, ${f2(it.y)}, ${f2(it.z)}, ${Number(it.h || 0).toFixed(1)})`;
@@ -340,7 +341,7 @@
       h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
-      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>`;
+      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + shellButton();
     else if (t === 'portals') { const w = S.portals.filter((p) => !p.b).length; h = `<span class="grow">${S.portals.length} portals${w ? ', ' + w + ' waiting for the other side' : ''}.</span><button class="btn pri" data-a="portalNew">New portal: one side at my spot</button>`; }
     else if (t === 'spots') h = `<span class="grow">${S.spots.length} spots, newest first.</span><button class="btn pri" data-a="markSpot">Mark my spot</button>`;
     else if (t === 'doors') h = `<span class="grow">${S.doors.length} doors in the city's lock system.</span><button class="btn pri" data-a="doorNew">New door</button>`;
@@ -489,6 +490,51 @@
     return need ? `<button class="btn" data-a="pedBooth"><i class="fa-solid fa-person"></i>&nbsp;Ped photos · ${need.toLocaleString('en-US')} to go</button>` : `<span class="badge on">${S.peds.have.toLocaleString('en-US')} ped photos</span>`;
   }
   function loadPeds() { return post('pedList').then((p) => { S.peds = p && p.have !== undefined ? { need: Array.isArray(p.need) ? p.need : [], have: Number(p.have) || 0, address: p.address === true } : null; if (S.shown && S.tab === 'place') render(true); }); }
+  // Shell pictures (the shell booth, client/shellbooth.lua): one per room, and one from above.
+  // The first run is a test of ten: sealed shells with several rooms, the hard ones.
+  const SHELL_TEST = ['ajd_apt_one_bed_s', 'ajd_apt_two_bed_m', 'ajd_apt_three_bed_l', 'ajd_apt_penthouse_l', 'shell_mid_house2',
+    'shell_high_mansion', 'fury_shell04', 'fury_shell06', 'k4_apa1_shell', 'loft_shell'];
+  function shellPic(model, key) {
+    const P = S.shellPics, h = P && P.base && P.have[model];
+    return h ? `${P.base}/${model}_${key}.webp?v=${h.v}` : '';
+  }
+  function shellPics(model) {
+    const P = S.shellPics;
+    if (!P) return '';
+    const h = P.base && P.have[model], about = P.about[model], why = P.skip[model];
+    let out = '';
+    if (h) {
+      const keys = []; for (let i = 1; i <= h.n; i++) keys.push(String(i));
+      if (h.top) keys.push('top');
+      out = `<img class="shot" src="${esc(shellPic(model, '1'))}" alt="Inside ${esc(model)}">
+        <div class="shots">${keys.map((k, i) => `<button class="${i ? '' : 'on'}" data-a="shellPic" aria-label="${k === 'top' ? 'From above' : 'Picture ' + k}"><img src="${esc(shellPic(model, k))}" alt="" loading="lazy"></button>`).join('')}</div>`;
+    }
+    if (about) out += `<p>${esc(about)}</p>`;
+    if (!h && why) out += `<p>No picture: ${why === 'crashed' ? 'the game went down when the booth loaded this shell. Walking inside may crash your game.' : why === 'nofloor' ? 'the booth found no floor inside.' : why === 'empty' ? 'nothing showed in the view.' : 'the game would not load it.'}</p>`;
+    return out;
+  }
+  const shellNeed = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && !S.shellPics.skip[m]) : []);
+  function shellButton() {
+    if (!S.shellPics || !S.shellPics.base || !S.boot) return '';
+    const need = shellNeed().length;
+    return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;Take photos · ${need.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every shell has photos</span>';
+  }
+  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about) } : null; if (S.shown && S.tab === 'shells') render(true); }); }
+  // How bright a plain shot came out, so the booth can turn its lamps up or down.
+  function stageLook(model, dataUri) {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 90;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 160, 90);
+      const px = g.getImageData(0, 0, 160, 90).data, n = 160 * 90;
+      let sum = 0, sq = 0, blown = 0;
+      for (let o = 0; o < px.length; o += 4) { const l = px[o] * 0.299 + px[o + 1] * 0.587 + px[o + 2] * 0.114; sum += l; sq += l * l; if (l > 248) blown++; }
+      const mean = sum / n;
+      post('stageLookDone', { model, mean, spread: Math.sqrt(Math.max(0, sq / n - mean * mean)), blown: blown / n });
+    };
+    img.onerror = () => post('stageLookDone', { model });
+    img.src = dataUri;
+  }
   // The vehicle booth's cut.
   function carShot(model, dataUri, bareUri) { cutShot(model, dataUri, bareUri, { W: 1920, H: 1080, w: 960, h: 540, quality: 0.86, done: 'carCropDone' }); }
   // The cut for furniture and peds (client/stage.lua). `out` is the finished picture's size.
@@ -899,6 +945,25 @@
         if (!await confirmBox('Ped booth', text, 'Start')) return;
         post('pedBooth', { models: list }).then((r) => result(r)); return;
       }
+      case 'shellPic': {
+        const box = el.closest('.det'), big = box && box.querySelector('.shot'), small = el.querySelector('img');
+        if (!big || !small) return;
+        big.src = small.src;
+        box.querySelectorAll('.shots button').forEach((b) => b.classList.toggle('on', b === el));
+        return;
+      }
+      case 'shellBooth': {
+        const need = shellNeed();
+        if (!need.length) return;
+        const first = Object.keys(S.shellPics.have).length === 0;
+        const test = need.filter((m) => SHELL_TEST.includes(m));
+        const list = first ? (test.length ? test : need.slice(0, 10)) : need;
+        const text = first
+          ? `First run: ${list.length} shells as a test, a few minutes. The panel closes and the camera goes inside each one. Backspace stops it. Then look at their pictures here.`
+          : `${list.length.toLocaleString('en-US')} shells still need pictures. The panel closes and the booth runs on its own. Leave the game running. Backspace stops it, and it carries on next time.`;
+        if (!await confirmBox('Shell photos', text, 'Start')) return;
+        post('shellBooth', { models: list }).then((r) => result(r)); return;
+      }
       case 'carBooth': {
         if (!S.cars || !S.cars.need.length) return;
         const first = S.cars.have === 0;
@@ -1137,6 +1202,7 @@
         loadThumbs();
         loadCars();
         loadPeds();
+        loadShellPics();
         if (!S.ipls) post('ipls').then((r) => {
           S.ipls = Array.isArray(r) ? r : (r && Array.isArray(r.list) ? r.list : []);
           S.iplTotal = r && typeof r.total === 'number' ? r.total : S.ipls.length;
@@ -1167,6 +1233,7 @@
           .then(() => { setTab(m.tab || store('dps-studio-tab', 'rooms')); list.focus(); });
         break;
       case 'stageCut': if (m.model && m.data && m.bare && m.out) stageShot(m.model, m.data, m.bare, m.out); break;
+      case 'stageLook': if (m.model && m.data) stageLook(m.model, m.data); break;
       case 'carCrop': if (m.model && m.data && m.bare) carShot(m.model, m.data, m.bare); break;
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;
       case 'hide': S.shown = false; clearTimeout(S.shellTimer); closeModal(); app.hidden = true; stage.hidden = true; break;

@@ -16,8 +16,13 @@ local Stage = { SPOT = SPOT }
 StudioC.Stage = Stage
 
 local on, stopAsked = false, false
-local cam, back, backH, wasGod, sheet, lamps, fov
-local cutWait
+local cam, back, backH, wasGod, sheet, lamps, fov, near
+local cutWait, lookWait
+
+RegisterNUICallback('stageLookDone', function(d, cb)
+    if lookWait and d and d.model == lookWait.model then lookWait.settle(type(d.mean) == 'number' and d or false) end
+    cb({ ok = true })
+end)
 
 RegisterNUICallback('stageCutDone', function(d, cb)
     if cutWait and d and d.model == cutWait.model then
@@ -68,7 +73,8 @@ function Stage.Running() return on end
 function Stage.Stopped() return stopAsked end
 
 ---Sets the stage up: the admin hidden and safe, midday, clear sky, no HUD. False when it is in use.
-function Stage.Open()
+---`sealed` keeps the sun off as well, for pictures inside a shell (dps_core, client/indoors.lua).
+function Stage.Open(sealed)
     if on then return false end
     on, stopAsked, sheet, lamps = true, false, nil, nil
     StudioC.SetBusy(true)   -- also puts the DPS HUD away (client/panel.lua)
@@ -80,10 +86,11 @@ function Stage.Open()
     SetEntityVisible(ped, false, false)
     SetEntityCollision(ped, false, false)
     SetEntityCoords(ped, SPOT.x, SPOT.y, SPOT.z - 40.0, false, false, false, false)
-    TriggerEvent('qb-weathersync:client:DisableSync', 12)
+    if sealed then TriggerEvent('qb-weathersync:client:DisableSync') else TriggerEvent('qb-weathersync:client:DisableSync', 12) end
     DisplayHud(false)
     DisplayRadar(false)
     cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', SPOT.x, SPOT.y - 5.0, SPOT.z, 0.0, 0.0, 0.0, 40.0, false, 0)
+    near = GetCamNearClip(cam)
     SetCamActive(cam, true)
     RenderScriptCams(true, false, 0, true, true)
     CreateThread(function()
@@ -170,6 +177,34 @@ function Stage.Picture(model, ent, out)
         if b64 ~= 'empty' then break end
     end
     return b64
+end
+
+---Puts the camera at `pos`, turned to `heading` and `pitch`, with no sheet behind. `skip` leaves
+---out everything nearer than that many metres, which takes a roof off when looking down.
+function Stage.Look(pos, heading, pitch, angle, skip)
+    sheet = nil
+    SetCamCoord(cam, pos.x, pos.y, pos.z)
+    SetCamRot(cam, pitch, 0.0, heading, 2)
+    SetCamFov(cam, angle)
+    SetCamNearClip(cam, skip or near)
+end
+
+---The lamps for the next picture: { x, y, z, range, power }, or nil for none.
+function Stage.Lamps(list) lamps = list end
+
+---The view as it is, not cut out: the picture, and how bright it came out.
+---@return string? data the picture (data URI), table? { mean 0-255, spread, blown 0-1 }
+function Stage.View(model)
+    local data = shoot()
+    if not isShot(data) then return nil end
+    local p, settled = promise.new(), false
+    local function settle(v) if not settled then settled = true; p:resolve(v) end end
+    lookWait = { model = model, settle = settle }
+    SendNUIMessage({ action = 'stageLook', model = model, data = data })
+    SetTimeout(6000, function() settle(false) end)
+    local seen = Citizen.Await(p)
+    lookWait = nil
+    return data, seen or nil
 end
 
 ---Puts everything back and the admin where they stood.

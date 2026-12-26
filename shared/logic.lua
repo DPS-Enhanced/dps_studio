@@ -683,6 +683,66 @@ function Studio.ParsePosLine(line)
     return { kind = 'pos', at = at, by = by, label = '', x = tonumber(x), y = tonumber(y), z = tonumber(z), h = tonumber(h), street = '', zone = '' }
 end
 
+---Where the shell booth stands: the fewest spots that between them see the whole inside.
+---`points` are floor spots { x, y, z }, `clear[i]` says a camera fits at i, and `sees(i, j)` that
+---nothing solid is between two of them. Each view takes in the most spots not seen yet, so a
+---closed room gets a view of its own.
+---@return table[] views { i, heading (game degrees, 0 = +Y), seen (list of spots) }
+function Studio.PickViews(points, clear, sees, max)
+    local HALF <const> = 44.0   -- half the width of the picture, in degrees
+    local n, unseen, left = #points, {}, #points
+    for i = 1, n do unseen[i] = true end
+    local need = math.max(2, math.floor(n * 0.05))
+    local out = {}
+    while #out < max and left > 0 do
+        local best
+        for i = 1, n do
+            if clear[i] then
+                local p, around = points[i], {}
+                for j = 1, n do
+                    if j ~= i and unseen[j] and sees(i, j) then
+                        local q = points[j]
+                        local dx, dy = q.x - p.x, q.y - p.y
+                        local far = math.sqrt(dx * dx + dy * dy)
+                        if far > 0.5 then around[#around + 1] = { j = j, a = math.deg(math.atan(-dx, dy)), far = far } end
+                    end
+                end
+                if not best or #around >= best.count then   -- it cannot win with fewer spots around it
+                    for h = 0, 345, 15 do
+                        local seen, score = {}, 0
+                        for _, s in ipairs(around) do
+                            local off = (s.a - h + 540.0) % 360.0 - 180.0
+                            if math.abs(off) <= HALF then seen[#seen + 1] = s.j; score = score + 1 + s.far * 0.02 end
+                        end
+                        if not best or score > best.score then best = { i = i, heading = h + 0.0, seen = seen, score = score, count = #seen } end
+                    end
+                end
+            end
+        end
+        if not best or #best.seen == 0 or (#out > 0 and #best.seen < need) then break end
+        out[#out + 1] = { i = best.i, heading = best.heading, seen = best.seen }
+        if unseen[best.i] then unseen[best.i] = false; left = left - 1 end
+        for _, j in ipairs(best.seen) do unseen[j] = false; left = left - 1 end
+    end
+    return out
+end
+
+---The short line under a shell's pictures: rooms first when they are known, then what it is.
+---`facts` is { rooms, bedrooms, bathrooms }, any of them missing when nobody has counted.
+function Studio.ShellAbout(meta, facts)
+    local f, bits = facts or {}, {}
+    local beds, baths, rooms = tonumber(f.bedrooms), tonumber(f.bathrooms), tonumber(f.rooms)
+    if beds and beds > 0 then bits[#bits + 1] = ('%d bed'):format(beds) elseif beds == 0 then bits[#bits + 1] = 'Studio' end
+    if baths and baths > 0 then bits[#bits + 1] = ('%d bath'):format(baths) end
+    if #bits == 0 and rooms and rooms > 0 then bits[1] = ('%d room%s'):format(rooms, rooms == 1 and '' or 's') end
+    local text = #bits > 0 and table.concat(bits, ', ') .. '. ' or ''
+    if meta then
+        local kind = meta.type == 'not checked' and 'Shell' or meta.type:sub(1, 1):upper() .. meta.type:sub(2)
+        text = text .. ('%s, %s.'):format(kind, meta.furnished and 'furnished' or 'empty')
+    end
+    return text ~= '' and text or nil
+end
+
 ---Search words for a shell: its name plus pack, use, type and note from ShellMeta.
 function Studio.ShellWords(model, meta)
     local m = meta and meta[model]

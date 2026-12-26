@@ -27,6 +27,35 @@ local sh = Studio.ParseShells(shellsSrc)
 check('shells: only the block, no comments, no dups', #sh == 2 and sh[1] == 'a' and sh[2] == 'b')
 check('shells: nil gives empty', #Studio.ParseShells(nil) == 0)
 
+-- shell photos: two closed rooms side by side, 6 x 6 each, with a wall between them at x = 6
+do
+    local pts, clear = {}, {}
+    for x = 1, 11, 2 do for y = 1, 5, 2 do pts[#pts + 1] = { x = x + 0.0, y = y + 0.0, z = 1.0 }; clear[#pts] = true end end
+    local function sees(i, j) return (pts[i].x < 6) == (pts[j].x < 6) end
+    local views = Studio.PickViews(pts, clear, sees, 4)
+    local left, right = false, false
+    for _, v in ipairs(views) do if pts[v.i].x < 6 then left = true else right = true end end
+    check('shell views: each closed room gets one', left and right and #views <= 4)
+    local ok = true
+    for _, v in ipairs(views) do for _, j in ipairs(v.seen) do
+        local a = math.deg(math.atan(-(pts[j].x - pts[v.i].x), pts[j].y - pts[v.i].y))
+        if math.abs((a - v.heading + 540) % 360 - 180) > 44.001 then ok = false end
+    end end
+    check('shell views: everything counted is inside the picture', ok)
+    for i = 1, #pts do clear[i] = false end
+    check('shell views: no room for a camera gives none', #Studio.PickViews(pts, clear, sees, 4) == 0)
+    check('shell views: no floor gives none', #Studio.PickViews({}, {}, sees, 4) == 0)
+    local open = Studio.PickViews(pts, setmetatable({}, { __index = function() return true end }), function() return true end, 4)
+    check('shell views: the first takes in the most', #open >= 1 and #open[1].seen >= #pts / 2)
+
+    local apt = { type = 'apartment', furnished = false }
+    check('shell line: rooms, then what it is', Studio.ShellAbout(apt, { bedrooms = 2, bathrooms = 1, rooms = 6 }) == '2 bed, 1 bath. Apartment, empty.')
+    check('shell line: no bedroom is a studio', Studio.ShellAbout(apt, { bedrooms = 0, bathrooms = 1 }) == 'Studio, 1 bath. Apartment, empty.')
+    check('shell line: only a room count', Studio.ShellAbout({ type = 'store', furnished = true }, { rooms = 2 }) == '2 rooms. Store, furnished.')
+    check('shell line: nothing counted yet', Studio.ShellAbout(apt, nil) == 'Apartment, empty.')
+    check('shell line: nothing known at all', Studio.ShellAbout(nil, nil) == nil)
+end
+
 -- furniture
 local fsrc = "Config.Furniture = { ['t'] = { label = 'Toilet', items = { { object = 'prop_a', label = 'A', img = Config.ImagePath .. 'a.png' }, { object = 'prop_b', label = 'B' }, { object = 'bad name!', label = 'C' } } }, ['e'] = { label = 'E', items = {} } }"
 local cats, models = Studio.ParseFurniture(fsrc, 'nui://x/', { vec4 = vec })
