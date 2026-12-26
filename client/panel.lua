@@ -728,6 +728,20 @@ end)
 
 RegisterNUICallback('carRetry', function(_, cb) cb({ ok = lib.callback.await('dps-studio:carRetry', false) == true }) end)
 
+RegisterNUICallback('pedList', function(_, cb) cb(StudioC.PedList() or {}) end)
+
+RegisterNUICallback('pedBooth', function(d, cb)
+    local list = type(d.models) == 'table' and d.models or {}
+    if #list == 0 then return cb({ ok = false, err = 'Every ped already has a picture' }) end
+    if GetResourceState('screencapture') ~= 'started' then return cb({ ok = false, err = 'The ped booth needs screencapture running' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        StudioC.PedBooth(list)
+        show('place')
+    end)
+end)
+
 RegisterNUICallback('carBooth', function(d, cb)
     local list = type(d.models) == 'table' and d.models or {}
     if #list == 0 then return cb({ ok = false, err = 'Every vehicle already has a picture' }) end

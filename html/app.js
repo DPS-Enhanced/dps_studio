@@ -337,7 +337,7 @@
     if (t === 'rooms') h = `<span class="grow">${S.rooms.length} rooms. A room is a door, a shell and saved looks of furniture.</span><button class="btn pri" data-a="newRoom">New room at my spot <kbd>N</kbd></button>`;
     else if (t === 'place') {
       const r = roomByName(S.here);
-      h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + boothButton();
+      h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
       : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>`;
@@ -454,12 +454,10 @@
     post('tab', { tab: t }).then((r) => { if (r && r.here !== undefined) S.here = r.here || null; load(t); });
     render(same);
   }
-  // Packs added on 3 Oct 2026 (13 prop packs). While any of their pieces still has no picture,
-  // the booth shoots only those, Decorate and Build alike, so new furniture is not stuck behind
-  // thousands of older game props.
-  const BOOTH_NEW = new Set(['AEG_PROPS_livingroom-dubai', 'AEG_props_PetzAmsterda', 'AEG_props_PetzDublin', 'AEG_props_PetzLondon',
-    'BohoBathroom', 'Coffee', 'KillstorexQuasar_props', 'LunaticStudio_VanGogh', 'lunaticstudio23_bathroom_1',
-    'lunaticstudio23_kitchen_1', 'lunaticstudio23_kitchen_2', 'lunaticstudio23_kitchen_3', 'lunaticstudio23_office_1']);
+  // The newest packs (26 Dec 2026). While any of their pieces still has no picture, the booth
+  // shoots only those, Decorate and Build alike, so new furniture is not stuck behind thousands
+  // of older game props.
+  const BOOTH_NEW = new Set(['4bit_props_picnic', 'ac_sth_pack', 'KawaiixQuasar_props', 'lumi_art_prop', 'quixotic_daybeds', 'Coffee', 'quix_coffin_v1']);
   // pieces on the chosen side (Decorate or Build) that still have no picture
   function boothList() {
     if (!S.lib) return [];
@@ -484,10 +482,23 @@
     return need ? `<button class="btn" data-a="carBooth"><i class="fa-solid fa-camera-retro"></i>&nbsp;Vehicle photos · ${need.toLocaleString('en-US')} to go</button>` : `<span class="badge on">${S.cars.have.toLocaleString('en-US')} vehicle photos</span>`;
   }
   function loadCars() { return post('carList').then((c) => { S.cars = (c && Array.isArray(c.need)) ? { need: c.need, have: Number(c.have) || 0, address: c.address === true } : (c && c.have !== undefined ? { need: [], have: Number(c.have) || 0, address: c.address === true } : null); if (S.shown && S.tab === 'place') render(true); }); }
-  // The vehicle booth's cut: the whole 16:9 frame, with and without the vehicle. The same rule as
-  // the furniture cut (what changed is the vehicle), kept at full frame size with a clear background.
-  function carShot(model, dataUri, bareUri) {
-    const W = 1920, H = 1080;
+  // peds the clothing screen offers that still have no picture (the ped booth, client/pedbooth.lua)
+  function pedButton() {
+    if (!S.peds || !S.peds.address) return '';
+    const need = S.peds.need.length;
+    return need ? `<button class="btn" data-a="pedBooth"><i class="fa-solid fa-person"></i>&nbsp;Ped photos · ${need.toLocaleString('en-US')} to go</button>` : `<span class="badge on">${S.peds.have.toLocaleString('en-US')} ped photos</span>`;
+  }
+  function loadPeds() { return post('pedList').then((p) => { S.peds = p && p.have !== undefined ? { need: Array.isArray(p.need) ? p.need : [], have: Number(p.have) || 0, address: p.address === true } : null; if (S.shown && S.tab === 'place') render(true); }); }
+  // The vehicle booth's cut.
+  function carShot(model, dataUri, bareUri) { cutShot(model, dataUri, bareUri, { W: 1920, H: 1080, w: 960, h: 540, quality: 0.86, done: 'carCropDone' }); }
+  // The cut for furniture and peds (client/stage.lua). `out` is the finished picture's size.
+  function stageShot(model, dataUri, bareUri, out) { cutShot(model, dataUri, bareUri, { W: 960, H: 540, w: out.w, h: out.h, quality: out.quality, fine: true, done: 'stageCutDone' }); }
+  // Two shots of the same 16:9 view, with and without the subject, in front of a flat pink sheet.
+  // What changed is the subject; the rest becomes clear.
+  // `fine` is for thin things (flower stems, hair, chair legs) and glass: the outline is not
+  // pulled in; instead a pixel is made as see-through as the share of the sheet's pink in it.
+  function cutShot(model, dataUri, bareUri, o0) {
+    const W = o0.W, H = o0.H, fine = o0.fine === true;
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
     const draw = (img) => {
@@ -547,18 +558,19 @@
             const x = i % W, y = (i - x) / W;
             for (let dy = -2; dy <= 2 && !id; dy++) for (let dx = -2; dx <= 2 && !id; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) id = lab[yy * W + xx]; }
           }
-          if (!id || sizes[id] < big / 10) v = 0;
+          if (!id || sizes[id] < big / (fine ? 200 : 10)) v = 0;
         }
         al[i] = v;
       }
       // The sheet's colour bleeds into the vehicle's outline. Two steps take it off: the outline
       // is pulled in by one pixel, and the pixels next to the new outline lose any of the
       // sheet's pink (red and blue both well above green).
+      const sheet = Math.max(40, Math.min(bare[0] * gain[0], bare[2] * gain[2]) - bare[1] * gain[1]);   // how pink the bare sheet is
       const fin = new Uint8ClampedArray(W * H);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x;
         let m = al[i];
-        if (m > 0) for (let dy = -1; dy <= 1 && m > 0; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (m > 0 && !fine) for (let dy = -1; dy <= 1 && m > 0; dy++) for (let dx = -1; dx <= 1; dx++) {
           const xx = x + dx, yy = y + dy;
           const n = (xx < 0 || yy < 0 || xx >= W || yy >= H) ? 0 : al[yy * W + xx];
           if (n < m) m = n;
@@ -578,7 +590,14 @@
         // and blue near equal, green far below): the sheet seen through glass. No booth paint
         // has that hue, so paint is left alone.
         const spill = Math.min(px[o], px[o + 2]) - px[o + 1];
-        if (edge ? spill > 12 : (spill > 24 && Math.abs(px[o] - px[o + 2]) < 0.3 * Math.max(px[o], px[o + 2]))) {
+        if (fine) {
+          const top = Math.max(px[o], px[o + 2]);
+          if (edge ? spill > 8 : (spill > 0.72 * top && Math.abs(px[o] - px[o + 2]) < 0.12 * top)) {
+            const clear = 1 - Math.min(1, spill / sheet);
+            px[o + 3] = Math.round(v * clear);
+            for (let k = 0; k < 3; k++) px[o + k] = clear < 0.05 ? 0 : (px[o + k] - bare[o + k] * gain[k] * (1 - clear)) / clear;
+          }
+        } else if (edge ? spill > 12 : (spill > 24 && Math.abs(px[o] - px[o + 2]) < 0.3 * Math.max(px[o], px[o + 2]))) {
           px[o] -= spill; px[o + 2] -= spill;
         }
         if (v > 128) {
@@ -586,18 +605,18 @@
           if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
         }
       }
-      if (big / (W * H) < 0.004 || x1 <= x0 || y1 <= y0) { post('carCropDone', { model, empty: true, why: `biggest patch ${big} px of ${W * H}, ${sizes.length - 1} patches, shots ${a.width}x${a.height} and ${b.width}x${b.height}` }); return; }
+      if (big / (W * H) < (fine ? 0.0006 : 0.004) || x1 <= x0 || y1 <= y0) { post(o0.done, { model, empty: true, why: `biggest patch ${big} px of ${W * H}, ${sizes.length - 1} patches, shots ${a.width}x${a.height} and ${b.width}x${b.height}` }); return; }
       A.g.putImageData(A.im, 0, 0);
-      // The vehicle wherever it sat in the shot, moved to the middle of a 960 x 540 picture and
-      // sized to fill it, so every vehicle sits the same way in a list.
-      const OW = 960, OH = 540, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      // The subject wherever it sat in the shot, moved to the middle of the finished picture and
+      // sized to fill it, so every one sits the same way in a list.
+      const OW = o0.w, OH = o0.h,bw = x1 - x0 + 1, bh = y1 - y0 + 1;
       const k = Math.min(OW * 0.92 / bw, OH * 0.88 / bh, 1.25);
       const oc = document.createElement('canvas'); oc.width = OW; oc.height = OH;
       const og = oc.getContext('2d'); og.imageSmoothingQuality = 'high';
       og.drawImage(A.c, x0, y0, bw, bh, (OW - bw * k) / 2, (OH - bh * k) / 2, bw * k, bh * k);
-      const out = oc.toDataURL('image/webp', 0.86);
-      post('carCropDone', { model, b64: out.slice(out.indexOf(',') + 1) });
-    }, () => post('carCropDone', { model, b64: false }));
+      const out = oc.toDataURL('image/webp', o0.quality);
+      post(o0.done, { model, b64: out.slice(out.indexOf(',') + 1) });
+    }).catch(() => post(o0.done, { model, b64: false }));
   }
   function hiddenButton() {
     const n = Object.keys(S.hidden).length;
@@ -605,56 +624,6 @@
     return `<button class="btn${S.showHidden ? ' on' : ''}" data-a="toggleHidden"><i class="fa-solid fa-eye-slash"></i>&nbsp;${S.showHidden ? 'Back to the list' : 'Hidden · ' + n.toLocaleString('en-US')}</button>`;
   }
   function loadThumbs() { return post('thumbs').then((t) => { if (t && typeof t === 'object' && !Array.isArray(t)) { S.thumbs = obj(t.thumbs); S.hidden = obj(t.hidden); } if (S.shown && S.tab === 'place') render(true); }); }
-  // Two-shot cut: the same view with and without the piece. Pixels that changed are the piece;
-  // the rest (the far-off clouds) becomes clear, with a soft edge. The game's exposure shifts a
-  // little between the two shots, so the bare shot is first matched to the first one's brightness
-  // (per colour, from the frame's edge, where the piece is not), and lone specks are dropped.
-  // Almost nothing changed means the frame held no piece.
-  function cutOut(px, bare) {
-    const W = 224, gain = [1, 1, 1];
-    for (let k = 0; k < 3; k++) {
-      const r = [];
-      for (let i = 0; i < W; i++) for (const [x, y] of [[i, 0], [i, 1], [i, W - 1], [i, W - 2], [0, i], [1, i], [W - 1, i], [W - 2, i]]) {
-        const o = (y * W + x) * 4; r.push((px[o + k] + 4) / (bare[o + k] + 4));
-      }
-      r.sort((a, b) => a - b); gain[k] = r[r.length >> 1];
-    }
-    const a = new Uint8ClampedArray(W * W);
-    for (let i = 0, o = 0; i < W * W; i++, o += 4) {
-      const d = Math.abs(px[o] - bare[o] * gain[0]) + Math.abs(px[o + 1] - bare[o + 1] * gain[1]) + Math.abs(px[o + 2] - bare[o + 2] * gain[2]);
-      a[i] = Math.max(0, Math.min(255, (d - 40) * 5));
-    }
-    let kept = 0;
-    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      let v = a[i];
-      if (v > 0) {   // a speck with no solid neighbours is noise, not the piece
-        let n = 0;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < W && xx >= 0 && xx < W && a[yy * W + xx] > 128) n++; }
-        if (n < 3) v = 0;
-      }
-      px[i * 4 + 3] = v;
-      if (v > 128) kept++;
-    }
-    return kept / (W * W);
-  }
-  // crop the middle of a full screenshot to a small square webp for the booth
-  function cropShot(model, dataUri, bareUri) {
-    const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-    const draw = (img) => {
-      const side = Math.min(img.width, img.height) * 0.92, sx = (img.width - side) / 2, sy = (img.height - side) / 2;
-      const c = document.createElement('canvas'); c.width = 224; c.height = 224;
-      const g = c.getContext('2d'); g.drawImage(img, sx, sy, side, side, 0, 0, 224, 224);
-      return { c, g, im: g.getImageData(0, 0, 224, 224) };
-    };
-    Promise.all([load(dataUri), load(bareUri)]).then(([a, b]) => {
-      const A = draw(a), B = draw(b);
-      if (cutOut(A.im.data, B.im.data) < 0.003) { post('cropDone', { model, empty: true }); return; }
-      A.g.putImageData(A.im, 0, 0);
-      const out = A.c.toDataURL('image/webp', 0.8);
-      post('cropDone', { model, b64: out.slice(out.indexOf(',') + 1) });
-    }, () => post('cropDone', { model, b64: false }));
-  }
   /* ---------- who can go in: one editor for doors, rooms and new rooms ---------- */
   const accCopy = (a) => {
     a = obj(a);
@@ -901,14 +870,26 @@
       case 'stylingCancel': S.styling = null; render(true); return;
       case 'booth': {
         let list = boothList();
-        const first = Object.keys(S.thumbs).length === 0;
-        if (first) list = list.slice(0, 10);   // first run is a test of ten, to check the pictures look right
-        const mins = Math.ceil(list.length * 2.4 / 60);   // two shots per piece
+        // the first run of a new set is a test of ten, to check the pictures look right
+        const first = !S.lib.groups.some((g) => g.items.some((x) => x.src === '4bit_props_picnic' && S.thumbs[x.m]));
+        if (first) list = list.slice(0, 10);
+        const mins = Math.ceil(list.length * 5 / 60);
         const text = first
-          ? 'First run: 10 pieces as a test, under a minute. Then look at their pictures in the list. If they look right, press Take photos again for the rest.'
+          ? 'First run: 10 pieces as a test, about a minute. Then look at their pictures in the list. If they look right, press Take photos again for the rest.'
           : `${list.length.toLocaleString('en-US')} pieces still need a picture, about ${mins} minutes. The panel closes and the booth runs on its own. Leave the game running. Backspace stops it, and it carries on next time.`;
         if (!await confirmBox('Photo booth', text, 'Start')) return;
         post('booth', { models: list }).then((r) => result(r)); return;
+      }
+      case 'pedBooth': {
+        if (!S.peds || !S.peds.need.length) return;
+        const first = S.peds.have === 0;
+        const list = first ? S.peds.need.slice(0, 5) : S.peds.need;   // first run is a test of five
+        const mins = Math.ceil(list.length * 6 / 60);
+        const text = first
+          ? 'First run: 5 peds as a test, under a minute. If their pictures look right, press Ped photos again for the rest.'
+          : `${list.length.toLocaleString('en-US')} peds still need a picture, about ${mins} minutes. The panel closes and the booth runs on its own. Leave the game running. Backspace stops it, and it carries on next time.`;
+        if (!await confirmBox('Ped booth', text, 'Start')) return;
+        post('pedBooth', { models: list }).then((r) => result(r)); return;
       }
       case 'carBooth': {
         if (!S.cars || !S.cars.need.length) return;
@@ -1143,6 +1124,7 @@
         S.pv = m.previewing || null;
         loadThumbs();
         loadCars();
+        loadPeds();
         if (!S.ipls) post('ipls').then((r) => {
           S.ipls = Array.isArray(r) ? r : (r && Array.isArray(r.list) ? r.list : []);
           S.iplTotal = r && typeof r.total === 'number' ? r.total : S.ipls.length;
@@ -1172,7 +1154,7 @@
         }))
           .then(() => { setTab(m.tab || store('dps-studio-tab', 'rooms')); list.focus(); });
         break;
-      case 'crop': if (m.model && m.data && m.bare) cropShot(m.model, m.data, m.bare); break;
+      case 'stageCut': if (m.model && m.data && m.bare && m.out) stageShot(m.model, m.data, m.bare, m.out); break;
       case 'carCrop': if (m.model && m.data && m.bare) carShot(m.model, m.data, m.bare); break;
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;
       case 'hide': S.shown = false; clearTimeout(S.shellTimer); closeModal(); app.hidden = true; stage.hidden = true; break;

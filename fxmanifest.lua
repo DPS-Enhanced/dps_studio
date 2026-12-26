@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors and history on one panel.'
-version '1.9.0'
+version '1.10.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -21,7 +21,9 @@ client_scripts {
     'client/place.lua',
     'client/inspect.lua',
     'client/mark.lua',
+    'client/stage.lua',    -- the photo stage booth.lua and pedbooth.lua share
     'client/booth.lua',
+    'client/pedbooth.lua',
     'client/carbooth.lua',
     'client/flyover.lua',
     'client/ipl.lua',
@@ -36,6 +38,7 @@ server_scripts {
     'server/main.lua',
     'server/flyover.lua',
     'server/carphotos.lua',
+    'server/pedphotos.lua',   -- needs carphotos.lua
     'server/crowds.lua',
 }
 
