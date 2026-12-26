@@ -50,8 +50,8 @@ RegisterCommand('roomlight', function(_, args)
     lib.notify({ type = 'inform', description = ('Room light: %s at %.2f. /roomlight off to undo'):format(name, s) })
 end, false)
 
--- Inside a room the world clock and rain are paused for this player only, through the same
--- events the house system uses (dps-fixes weather bridge turns them into night light, no rain).
+-- Inside a room there is no sun and no rain for this player only, through the same events the house
+-- system uses (dps_core answers them).
 local function setInside(name, on)
     if (inside[name] or false) == on then return end
     inside[name] = on or nil
@@ -69,9 +69,8 @@ local function setInside(name, on)
         end
         return
     end
-    -- a shell is a prop: dps_core holds the clock at midnight with clear weather and no rain for
-    -- this player, so the sun never lights a closed room
-    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync', 0)
+    -- a shell is a prop: dps_core turns off the sun, the moon and the rain for this player only
+    TriggerEvent(on and 'qb-weathersync:client:DisableSync' or 'qb-weathersync:client:EnableSync')
 end
 
 local function hasShell(name)

@@ -53,7 +53,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
 - **Drive-in interiors.** Game interiors are listed as walk-in or drive-in. At a drive-in room's door the driver takes the car inside with everyone in it.
-- All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin walks a shell from the Shells tab, the clock is held at midnight with clear weather and no rain for you only, so no sun or rain gets into a closed room.
+- All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin walks a shell from the Shells tab, the sun, the moon and the rain are off for you only, so none of it gets into a closed room.
 
 **Vehicle photos (1.8.0)**
 - One button on the Place tab takes a cut-out picture of every vehicle the server has: the framework's list (`qbx_core`) plus every vehicle model the admin's game has loaded, so add-on packs are covered. A vehicle whose pack is not running is left out and shows up again when the pack is back.
@@ -113,7 +113,7 @@ Used by the code, needed for the matching feature:
 - `ox_inventory` (key item list and the key item check on room doors)
 - `screencapture` (photo booth, vehicle photos and `/mapflyover`)
 - `bob74_ipl` (interior rooms and interior styles)
-- A weather sync resource that answers `qb-weathersync:client:DisableSync` and `qb-weathersync:client:EnableSync` (used to hold the clock inside rooms, the booth and the flyover)
+- A weather sync resource that answers `qb-weathersync:client:DisableSync` and `qb-weathersync:client:EnableSync` (used for no sun and rain inside rooms, and to hold the clock in the booths and the flyover)
 - A Fivemanage image key for the furniture photo booth (see Configuration)
 - A web server that serves the `photos` folder, for vehicle photos (see Configuration)
 
@@ -149,12 +149,13 @@ with a door wherever you want it. Each interior can be used once.
 |---|---|
 | qbx_core | Job and gang lists, ranks and player data, for access rules and the owner pickers. |
 | Shell packs listed in `shared/shells.lua` | The shells of every pack that is started are offered for rooms. |
-| dps_core | Studio's log lines go to its record when it is running. |
+| dps_core | Studio's log lines go to its record when it is running. It also keeps sun and rain out of rooms. |
+| dps_hud | The HUD goes away while Studio is in use. |
 | ox_doorlock, or [dps_doorlock](https://github.com/DPS-Enhanced/dps_doorlock) | The Doors tab edits its doors, and room doors use its access hook. |
 | ox_inventory, or [dps-inventory](https://github.com/DaemonAlex/dps-inventory) | Key items: the item list for the picker and the check at a door. |
 | bob74_ipl | Game interiors used as rooms, with their styles. Each interior can be used once. |
 | screencapture | The photo booth, vehicle photos and `/mapflyover`. |
-| A qb-weathersync style weather resource | Holds the clock inside rooms, the booth and the flyover. |
+| A qb-weathersync style weather resource | No sun and rain inside rooms. Holds the clock in the booths and the flyover. |
 | [dps-fleet](https://github.com/DaemonAlex/dps-fleet) | The panel's fleet button opens it. |
 
 Each of these is optional except `ox_lib` and `oxmysql`. A missing one switches off its own
@@ -170,6 +171,7 @@ December 2026, version 1.8.0:
 
 December 2026, for the DPS server on GTAV Enhanced:
 
+- **No more flashing, and no HUD (26 December, 1.8.8).** Studio asked to hold the clock at midnight inside a shell, the game pulled it back, and the light flashed between the two. Studio no longer asks. The DPS HUD is away while the panel is open and while you place, edit or walk. Going to a place yourself keeps it, because you need the map. Not seen in game yet.
 - **No rain in the booths (21 December, 1.8.4).** Both photo booths cleared the rain once at the start and nothing held the weather after that, so rain or a storm came back mid run. Both now set a clear sky and no rain every frame, for the admin taking the pictures only, and hand the weather back at the end. Not seen in game yet.
 - **No more fall loop (20 December, 1.8.3).** Walking into a shell with nothing to stand on put you back and dropped you again, for ever. After three falls you are now taken back to the panel and told the shell has no floor to stand on.
 - **`apart_luxe_1` left out (20 December, 1.8.2).** The Jordqn luxury apartment shell crashes the Enhanced game the moment it is built, so it is no longer offered. The other three Jordqn shells stay.
