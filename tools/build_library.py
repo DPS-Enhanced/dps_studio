@@ -6,6 +6,9 @@ Run on hv (never on the VM). Inputs:
   2. a list of every streamed .ydr path on the live tree (find ... -name '*.ydr' under /stream/)
 Output: {"groups": [{"key", "label", "items": [[model, source], ...]}], "count": n}
 The game client later drops any name it cannot spawn, so a stale entry never shows.
+
+To add a few new packs without a full rebuild:
+  build_library.py --add html/library.json <ydr path list> <pack> [<pack> ...]
 """
 import json, os, re, sys, collections
 
@@ -28,6 +31,8 @@ THEMES = [  # (key, label, words) first match wins; words are matched inside the
 ]
 NOISE = re.compile(r'(^|_)(s?lod\d*|lod_|slod|proxy|shadow|occl|col|emissive|dec|decal|decals|ovly|overlay|detail|reflect|refl|mirror_proxy|milo|ref)(_|\d|$)')
 NOISE2 = re.compile(r'(proxy|occluder|_l\d$|_lod\d*$|lod$)')
+
+STREAM = ('stream', 'stream_enhanced')   # the second is where GTAV Enhanced files live
 
 BAD = ('doorframe', 'windowframe', 'flight', 'lighthouse', 'highlight', 'slight', 'sled', 'partic', 'party', 'cart', 'start', 'dart_', 'depart', 'smart', 'heart', 'quart')
 
@@ -56,9 +61,28 @@ NOT_DECOR = re.compile(r'(mesh|wall|floor|shell|detail|frame|window|door|stair|p
                        r'trolly|trolley|pallet|skip|dumpster|barrier|cone|fence|tree|bush|grass|hedge|weed_|crate|drum|barrel|tyre|tire|engine|'
                        r'_cr$|_ld_|_cs_|prologue|test|dummy|proxy|rail|redlight|phonebox|police|flag_|arena|acid|abattoir|ballistic|inflate|trailr|trailer)')
 
+# Furniture packs whose folder name does not say "prop".
+FURNITURE_PACKS = {'ac_sth_pack', 'BohoBathroom', 'Coffee', 'quixotic_daybeds', 'quix_coffin_v1'}
+
+# Pieces whose name does not say what they are: the first match gives the theme.
+NAMED = [
+    (re.compile(r'^4bit_kah_(birch|beech)tree|^4bit_kah_(acacia|aquilegia|bluebells|rhododendron|archwith|panelwith|birdhouse|borderfence)'), 'plants'),
+    (re.compile(r'^4bit_kah_(berries|boxberries|bread|candy|cheeseboard|grapes?|vegetables)_?'), 'kitchen'),
+    (re.compile(r'^4bit_kah_(rugpicnic|basket|picnicbasket|axe)'), 'decor'),
+    (re.compile(r'^boho_bathroom_([1-3]|2[5-7]|[4-6])$'), 'decor'),
+    (re.compile(r'^(bar|beachcoffee|coffebag|ground[2-4]?)$'), 'bar'),
+    (re.compile(r'^quix_daybed_'), 'seating'),
+    (re.compile(r'^kawaiispace_(gamingstation|station)'), 'tables'),
+]
+
+def named_theme(n):
+    return next((t for rx, t in NAMED if rx.search(n)), None)
+
 def use_of(n, src, theme):
     if theme not in DECOR_THEMES:
         return 'build'
+    if src in FURNITURE_PACKS or named_theme(n):
+        return 'decorate'
     if NOT_DECOR.search(n):
         return 'build'
     if src == 'Game':
@@ -76,9 +100,9 @@ def main(objlist, ydrlist, out, root='/opt/fivem/server-data/resources/'):
         if not p.startswith(root):
             continue
         parts = p[len(root):].split('/')
-        if 'stream' not in parts:
+        i = next((k for k, s in enumerate(parts) if s in STREAM), None)
+        if i is None:
             continue
-        i = parts.index('stream')
         res = parts[i - 1]
         is_map = parts[0] == '[maps]'
         n = os.path.splitext(parts[-1])[0].lower()
@@ -91,8 +115,8 @@ def main(objlist, ydrlist, out, root='/opt/fivem/server-data/resources/'):
     groups['mappieces'] = {'key': 'mappieces', 'label': 'Map pieces', 'items': []}
     for n in sorted(items):
         src, is_map = items[n]
-        t = theme_of(n)
-        if t == 'lighting' and src != 'Game' and 'prop' not in src.lower():
+        t = named_theme(n) or theme_of(n)
+        if t == 'lighting' and src not in FURNITURE_PACKS and src != 'Game' and 'prop' not in src.lower():
             # light parts cut from a map's interior only switch on inside their own room;
             # placed loose they flicker as the camera turns, so they are not offered as lamps
             t = 'mappieces'
@@ -107,5 +131,33 @@ def main(objlist, ydrlist, out, root='/opt/fivem/server-data/resources/'):
         print(f"{g['label']:<22} decorate {d:<6} build {len(g['items']) - d}")
     print('total', len(items), 'bytes', os.path.getsize(out))
 
+def add(library, ydrlist, *packs):
+    """Puts every model of the named packs in the library. A model that is already there moves to
+    where these rules place it. Every other entry stays as it is."""
+    with open(library, encoding='utf-8') as f:
+        data = json.load(f)
+    new = {}
+    for l in open(ydrlist, encoding='utf-8', errors='ignore'):
+        parts = l.strip().split('/')
+        i = next((k for k, s in enumerate(parts) if s in STREAM), None)
+        if i and parts[i - 1] in packs and parts[-1].lower().endswith('.ydr'):
+            new[os.path.splitext(parts[-1])[0].lower()] = parts[i - 1]
+    groups = {g['key']: g for g in data['groups']}
+    for g in data['groups']:
+        g['items'] = [i for i in g['items'] if i[0] not in new]
+    for n, src in new.items():
+        t = named_theme(n) or theme_of(n) or 'decor'
+        groups[t]['items'].append([n, src, 'd' if use_of(n, src, t) == 'decorate' else 'b'])
+        print(f'{src:<24} {n:<44} {groups[t]["label"]}')
+    for g in data['groups']:
+        g['items'].sort()
+    data['count'] = sum(len(g['items']) for g in data['groups'])
+    with open(library, 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    print('added or moved', len(new), 'total', data['count'])
+
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    if sys.argv[1:2] == ['--add']:
+        add(*sys.argv[2:])
+    else:
+        main(*sys.argv[1:4])

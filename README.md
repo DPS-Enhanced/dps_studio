@@ -171,6 +171,7 @@ December 2026, version 1.8.0:
 
 December 2026, for the DPS server on GTAV Enhanced:
 
+- **Eight prop packs in the Place list (26 December, 1.9.0).** Second hand furniture, wall art, Boho bathroom, Kawaii, picnic and garden, a beach coffee bar, daybeds and a coffin table: 217 pieces, each under the right heading. `tools/build_library.py --add` puts a new pack in the list without a full rebuild. Not seen in game yet.
 - **No more flashing, and no HUD (26 December, 1.8.8).** Studio asked to hold the clock at midnight inside a shell, the game pulled it back, and the light flashed between the two. Studio no longer asks. The DPS HUD is away while the panel is open and while you place, edit or walk. Going to a place yourself keeps it, because you need the map. Not seen in game yet.
 - **No rain in the booths (21 December, 1.8.4).** Both photo booths cleared the rain once at the start and nothing held the weather after that, so rain or a storm came back mid run. Both now set a clear sky and no rain every frame, for the admin taking the pictures only, and hand the weather back at the end. Not seen in game yet.
 - **No more fall loop (20 December, 1.8.3).** Walking into a shell with nothing to stand on put you back and dropped you again, for ever. After three falls you are now taken back to the panel and told the shell has no floor to stand on.
@@ -261,7 +262,7 @@ its own. The ones marked "pairs with" do more when both are running.
 ## Installation
 
 1. Put the folder in your resources directory as `dps-studio`.
-2. `html/library.json` (the prop library) ships with the resource. Rebuild it with `tools/build_library.py` after adding prop packs.
+2. `html/library.json` (the prop library) ships with the resource. After adding a prop pack, put it in the list with `tools/build_library.py --add` (how is at the top of that file).
 3. Keep the resource folder writable by the server if you use `/mapflyover` (it writes `flyover/shots/`).
 4. Add to `server.cfg`, after its dependencies:
    ```
