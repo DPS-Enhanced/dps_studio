@@ -79,6 +79,24 @@ local function collect(e)
     return d
 end
 
+-- What you were aiming at when you let go goes to the Spots list on the server, like Page Up.
+local saved = {}    -- this session's, so the same thing is not saved twice
+
+local function saveTag(d)
+    if not d.hash or not d.x then return end
+    local key = ('%d %.1f %.1f %.1f'):format(d.hash, d.x, d.y, d.z)
+    if saved[key] then return lib.notify({ type = 'inform', description = ('Already saved as #%s'):format(saved[key]) }) end
+    local street = GetStreetNameFromHashKey(GetStreetNameAtCoord(d.x, d.y, d.z)) or ''
+    local zone = GetLabelText(GetNameOfZone(d.x, d.y, d.z)) or ''
+    local ok, id = lib.callback.await('dps-studio:spotSave', false, {
+        kind = 'scan', label = d.name, x = d.x, y = d.y, z = d.z, h = d.h,
+        propHash = d.hash, propDist = 0.0, street = street, zone = zone })
+    if not ok then return lib.notify({ type = 'error', description = id or 'Tag not saved' }) end
+    saved[key] = tostring(id)
+    lib.notify({ type = 'success', title = ('Tag #%s saved'):format(tostring(id)), description = tostring(d.name) })
+    SendNUIMessage({ action = 'changed', what = 'spots' })
+end
+
 local function run()
     if running then return end
     running = true
@@ -106,6 +124,7 @@ local function run()
         end
         SendNUIMessage({ action = 'inspect', linger = 8000 })
         running = false
+        if last then saveTag(last) end
     end)
 end
 

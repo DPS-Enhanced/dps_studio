@@ -91,7 +91,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Check all shells (1.12.0, not seen in game yet).** One button stands you in every shell in turn and sees if the floor holds. **Backspace** stops it; the button carries on where it stopped. A shell that takes the game down is marked and left out of later runs. The shell you pick shows its result, and when all are done the button checks the bad ones again. The numbers behind each result are in the game log and in `dps_studio_shellcheck`.
 
 **Inspect**
-- Hold middle mouse to see the model name, type, hash, coordinates, heading and whether you are in an interior. The card stays 8 seconds after release. The last 30 scans are kept in the Inspect tab.
+- Hold middle mouse to see the model name, type, hash, coordinates, heading and whether you are in an interior. The card stays 8 seconds after release. The last 30 scans are kept in the Inspect tab, and each one is saved to the Spots tab when you let go (1.12.1), under Tags.
 
 **Spots**
 - `/spot` and `/pos` save your position to the database. The Spots tab lists the last 400 and can teleport you to them.
@@ -367,7 +367,7 @@ Other settings:
 | `/crowd` | Admins | Club crowds. `/crowd new <name> [words]`, `dance`, `staff dj\|bartender\|bouncer`, `level off\|light\|packed`, `undo [staff]`, `size <m>`, `info`, `show`, `delete`. |
 | `/portal [name]` | Admins | One side of a new portal where you stand; again elsewhere to finish one that is waiting. With a name it skips the name box. |
 | `/portals` | Admins | The portals list: add the other side, move, rename, words, cars, lock, go to, remove. Also the door button on the panel. |
-| Middle mouse (hold) | Admins | Inspects the object you aim at. Rebindable in key settings (`+studio_scan`). |
+| Middle mouse (hold) | Admins | Inspects the object you aim at and saves it to the Spots tab when you let go. Rebindable in key settings (`+studio_scan`). |
 | **E** at a room door | All players | Enter or leave a room (if allowed). |
 | **Backspace** | Admins | Leaves previews, placing, door picking, the photo booth and the flyover. |
 | **Tab** (placing) | Admins | Switches between follow mode and fine tune. |
