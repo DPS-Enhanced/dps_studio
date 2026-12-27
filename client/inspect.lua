@@ -83,7 +83,7 @@ end
 local saved = {}    -- this session's, so the same thing is not saved twice
 
 local function saveTag(d)
-    if not d.hash or not d.x then return end
+    if not d.hash or d.hash == 0 or not d.x then return end
     local key = ('%d %.1f %.1f %.1f'):format(d.hash, d.x, d.y, d.z)
     if saved[key] then return lib.notify({ type = 'inform', description = ('Already saved as #%s'):format(saved[key]) }) end
     local street = GetStreetNameFromHashKey(GetStreetNameAtCoord(d.x, d.y, d.z)) or ''
