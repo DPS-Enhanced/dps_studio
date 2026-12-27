@@ -70,9 +70,9 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Pictures are 384 x 384 webp in `photos/peds/<model>.webp`, on your own server and address like the vehicle pictures. The `photos/peds` folder must exist.
 - Other scripts get the list on the game side with the `PedPhotos()` export: `{ base = address, have = { model = version } }`. A picture is at `<base>/<model>.webp`.
 
-**Shell photos (1.11.0, not seen in game yet)**
+**Shell photos (1.11.0; the midnight light of 1.12.3 is not seen in game yet)**
 - One button on the Shells tab takes pictures of the inside of every shell. Many shells are sealed boxes, so the camera goes inside: up to four views, picked so that between them they see every room, and one from above with the roof left out.
-- The booth brings its own lamps and takes a picture again with more or less light until it is neither dark nor washed out.
+- The booth brings its own lamps and takes a picture again with more or less light until it is neither dark nor washed out. It holds midnight while it runs, on that admin's screen only, so no sun shines through the walls; a picture taken while the clock slipped is taken again (1.12.3).
 - The first run does 10 shells as a check. **Backspace** stops a run; the button carries on where it stopped. Crash skip works as it does for vehicles. A shell with no floor to stand on is left out and says so.
 - The list shows the first picture. The shell you pick shows a large one, a row of small ones to click, and a short line: the number of rooms, when `dps_housing` knows it, then the type and whether it is furnished.
 - Pictures are webp in `photos/shells/<model>_1.webp` to `_4.webp` and `<model>_top.webp`, on your own server and address. The `photos/shells` folder must exist.
