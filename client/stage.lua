@@ -18,6 +18,7 @@ StudioC.Stage = Stage
 local on, stopAsked = false, false
 local cam, back, backH, wasGod, sheet, lamps, fov, near
 local cutWait, lookWait
+local hour, slips = 12, 0   -- the hour the stage holds, and how often the game was found on another one
 
 RegisterNUICallback('stageLookDone', function(d, cb)
     if lookWait and d and d.model == lookWait.model then lookWait.settle(type(d.mean) == 'number' and d or false) end
@@ -73,10 +74,12 @@ function Stage.Running() return on end
 function Stage.Stopped() return stopAsked end
 
 ---Sets the stage up: the admin hidden and safe, midday, clear sky, no HUD. False when it is in use.
----`sealed` keeps the sun off as well, for pictures inside a shell (dps_core, client/indoors.lua).
+---`sealed` is for pictures inside a shell: midnight instead, because the midday sun shines through
+---the walls even with the seal of dps_core on (seen 27 Dec 2026). Only this player's game is changed.
 function Stage.Open(sealed)
     if on then return false end
     on, stopAsked, sheet, lamps = true, false, nil, nil
+    hour, slips = sealed and 0 or 12, 0
     StudioC.SetBusy(true)   -- also puts the DPS HUD away (client/panel.lua)
     local ped = cache.ped
     back, backH = GetEntityCoords(ped), GetEntityHeading(ped)
@@ -96,9 +99,10 @@ function Stage.Open(sealed)
     CreateThread(function()
         while on do
             HideHudAndRadarThisFrame()
-            -- Midday and a clear sky, set again every frame: set once, both drift back mid run.
-            NetworkOverrideClockTime(12, 0, 0)
-            SetWeatherTypeNowPersist('EXTRASUNNY')
+            -- The hour and a clear sky, set again every frame: set once, both drift back mid run.
+            if GetClockHours() ~= hour then slips = slips + 1 end
+            NetworkOverrideClockTime(hour, 0, 0)
+            SetWeatherTypeNowPersist(sealed and 'CLEAR' or 'EXTRASUNNY')
             SetRainLevel(0.0)
             drawSheet()
             drawLamps()
@@ -146,9 +150,17 @@ end
 local function shoot()
     SendNUIMessage({ action = 'keys' })   -- nothing of ours on screen while the picture is taken
     Wait(60)
-    lib.callback.await('dps-studio:shoot', false)
-    Wait(50)
-    return lib.callback.await('dps-studio:shoot', false)
+    local data
+    for try = 1, 4 do
+        local before = slips
+        lib.callback.await('dps-studio:shoot', false)
+        Wait(50)
+        data = lib.callback.await('dps-studio:shoot', false)
+        if hour == 12 or slips == before then break end   -- inside a shell a slipped clock lets the sun in: again
+        print(('[dps-studio] photo: the clock slipped %d times, try %d'):format(slips - before, try))
+        Wait(100)
+    end
+    return data
 end
 
 local function isShot(v) return type(v) == 'string' and v:find('^data:image') ~= nil end
