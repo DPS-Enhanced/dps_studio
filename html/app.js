@@ -367,7 +367,7 @@
         const uses = Array.from(new Set(Object.values(S.boot.meta || {}).map((m) => m.use))).sort();
         c = srcs + [['all', 'All']].concat(uses.map((u) => [u, u])).map(([k, l]) => `<button class="chip${S.chip.shells === k ? ' on' : ''}" data-c="${esc(k)}">${esc(l)}</button>`).join('');
       } else c = srcs;
-    } else if (t === 'spots') c = [['all', 'All'], ['spot', 'Spots'], ['pos', 'F3 coords']].map(([k, l]) => `<button class="chip${S.chip.spots === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+    } else if (t === 'spots') c = [['all', 'All'], ['spot', 'Spots'], ['pos', 'F3 coords'], ['scan', 'Tags']].map(([k, l]) => `<button class="chip${S.chip.spots === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
     chips.innerHTML = c; chips.hidden = !c;
   }
 

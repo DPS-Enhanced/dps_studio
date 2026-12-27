@@ -546,7 +546,7 @@ end)
 lib.callback.register('dps-studio:spotSave', function(src, s)
     if not allowed(src) then return false, 'Studio is for admins' end
     if type(s) ~= 'table' or not Studio.ValidSpot(s) then return false, 'Bad spot' end
-    local kind = s.kind == 'pos' and 'pos' or 'spot'
+    local kind = (s.kind == 'pos' or s.kind == 'scan') and s.kind or 'spot'
     local id = insertSpot({
         kind = kind, label = Studio.CleanLabel(s.label, 80) or '', x = s.x, y = s.y, z = s.z, h = s.h,
         propHash = math.type(s.propHash) == 'integer' and s.propHash or nil, propDist = (type(s.propDist) == 'number' and s.propDist == s.propDist and math.abs(s.propDist) < 1e4) and s.propDist or nil,
