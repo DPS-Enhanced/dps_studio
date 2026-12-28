@@ -193,6 +193,9 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.16.0.** Making a room is easier to follow. "Pick a shell" opens the shell list at once, and
+  everyone can go in until you change it in the room. A refused name stays on screen with the reason. Every step,
+  every refusal and every screen error goes to the server log. Not seen in game yet.
 December 2026, version 1.8.0:
 
 - **Vehicle photos.** A cut-out picture of every vehicle, taken in game, saved on the server and served from its own address. It replaces jg-vehiclestudio, whose own capture returns a blank frame on GTAV Enhanced.
@@ -394,6 +397,8 @@ Page Up and F3 do nothing while you are placing or walking a shell.
 
 ## Troubleshooting
 
+- **Something in the panel did not work.** Look in the server log for `[dps_studio] panel:`. It shows each button, each
+  form and each reason. Plain steps need `setr dps:log 1`. Refusals and errors are always written.
 - **"Studio needs the admin permission (dps.entityselector)."** Your player does not have the ACE. Add the `add_ace` line and reconnect.
 - **"Studio is still starting, try again in a moment."** The server is still loading tables and rooms. Wait for the `ready:` line in the console.
 - **`import waits: no shell pack is started, or html/library.json could not be read. It runs again next start.`** No shell pack from `shared/shells.lua` is started, or `html/library.json` could not be read. The import runs again on the next start.

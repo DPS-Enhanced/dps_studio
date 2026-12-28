@@ -52,12 +52,28 @@
   const store = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const f2 = (n) => Number(n || 0).toFixed(2);
+  const send = (name, body) => fetch(`https://${RES}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  // Every step of the panel goes to the server log (dps_core). Never what was typed.
+  function log(text, level) { send('log', { text: String(text).slice(0, 280), level }).catch(() => {}); }
+  // These answer at once. Five seconds of nothing means something is stuck.
+  const QUICK = new Set(['roomNew', 'tab', 'rooms', 'boot', 'doorPickers', 'placeWalk', 'iplVisit', 'walk', 'roomGo', 'roomDoor', 'decorate']);
   function post(name, body) {
-    return fetch(`https://${RES}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
-      .then((r) => r.json()).catch(() => ({ ok: false, err: 'No answer from the game' }));
+    const slow = QUICK.has(name) && setTimeout(() => {
+      log(`${name}: no answer after 5 seconds`, 'warn');
+      toast('The game has not answered yet. It is in the log.', true, true);
+    }, 5000);
+    return send(name, body).then((r) => r.json()).catch(() => ({ ok: false, err: 'No answer from the game' })).then((r) => {
+      clearTimeout(slow);
+      if (r && r.ok === false && r.err) log(`${name} refused: ${r.err}`, 'warn');
+      return r;
+    });
   }
+  // an error in this page used to be invisible
+  const broke = (what) => { log(`screen error: ${what}`, 'error'); toast('Something broke on this screen. It is in the log.', true, true); };
+  window.addEventListener('error', (e) => { if (e.message) broke(`${e.message} (line ${e.lineno})`); });
+  window.addEventListener('unhandledrejection', (e) => broke((e.reason && (e.reason.stack || e.reason.message)) || e.reason));
   let tt;
-  function toast(text, bad) { const t = $('#toast'); t.textContent = text; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
+  function toast(text, bad, stay) { const t = $('#toast'); t.textContent = text; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(tt); if (!stay) tt = setTimeout(() => t.classList.remove('on'), bad ? 6000 : 2400); }
   function copy(text) {
     const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
     document.body.appendChild(ta); ta.select();
@@ -68,20 +84,31 @@
   function result(r, okText) { if (r && r.ok) { if (okText) toast(okText); return true; } toast((r && r.err) || 'That did not work', true); return false; }
 
   /* ---------- forms (no prompt(): the game view has none) ---------- */
-  function ask(title, text, fields, okLabel) {
+  // check(values) may answer with a reason: the form then stays, with what was typed and the reason
+  function ask(title, text, fields, okLabel, check) {
+    log(`form open: ${title}`);
     return new Promise((resolve) => {
       modal.innerHTML = `<form class="form" autocomplete="off"><h4>${esc(title)}</h4>${text ? `<p>${esc(text)}</p>` : ''}
         ${fields.map((f, i) => `<label>${esc(f.label)}<input type="text" id="f${i}" maxlength="${f.max || 40}" value="${esc(f.value || '')}" placeholder="${esc(f.ph || '')}"></label>`).join('')}
         <div class="err" id="ferr"></div><div class="row2"><button type="button" class="btn" id="fno">Cancel</button><button type="submit" class="btn pri">${esc(okLabel || 'Save')}</button></div></form>`;
       modal.hidden = false;
       const first = modal.querySelector('input'); if (first) { first.focus(); first.select(); }
-      const done = (v) => { modal.hidden = true; modal.innerHTML = ''; list.focus(); resolve(v); };
+      let over = false, asking = false;
+      const done = (v) => { over = true; log(`form ${v ? 'sent' : 'cancelled'}: ${title}`); modal.hidden = true; modal.innerHTML = ''; list.focus(); resolve(v); };
       modal.querySelector('#fno').onclick = () => done(null);
-      modal.querySelector('form').onsubmit = (e) => {
+      modal.querySelector('form').onsubmit = async (e) => {
         e.preventDefault();
+        if (asking) return;
         const vals = fields.map((f, i) => modal.querySelector('#f' + i).value.trim());
         const bad = fields.findIndex((f, i) => f.required !== false && !vals[i]);
         if (bad >= 0) { modal.querySelector('#ferr').textContent = fields[bad].label + ' is needed'; return; }
+        if (check) {
+          asking = true;
+          const why = await check(vals, () => over);
+          asking = false;
+          if (over) return;
+          if (why) { modal.querySelector('#ferr').textContent = why; return; }
+        }
         done(vals);
       };
     });
@@ -468,6 +495,7 @@
   }
   function setTab(t) {
     if (!TABS.includes(t)) t = 'rooms';
+    log(`tab ${t}${S.pick ? `, making ${S.pick.name}, step ${S.pick.step || 2}` : ''}`);
     const same = S.tab === t;
     if (!same) { S.q[S.tab] = q.value; q.value = S.q[t] || ''; S.open = false; }
     if (t !== 'shells') { clearTimeout(S.shellTimer); S.pv = null; }
@@ -807,18 +835,7 @@
     }
   }
   function rerenderAccess(key) {
-    if (key === 'new') { const box = document.getElementById('acc-modal'); if (box) box.innerHTML = accessHtml('new', false); return; }
     select(S.sel, true, true);
-  }
-  function askAccess(title) {
-    return new Promise((resolve) => {
-      modal.innerHTML = `<div class="form"><h4>${esc(title)}</h4><p>You can change this any time from the room.</p><div id="acc-modal">${accessHtml('new', false)}</div>
-        <div class="row2"><button class="btn" id="fno">Cancel</button><button class="btn pri" id="fyes">Next</button></div></div>`;
-      modal.hidden = false;
-      const done = (v) => { modal.hidden = true; modal.innerHTML = ''; list.focus(); resolve(v); };
-      modal.querySelector('#fno').onclick = () => done(null);
-      modal.querySelector('#fyes').onclick = () => done(accessOut('new'));
-    });
   }
   function loadPieces() {
     return post('pieces').then((r) => { S.pieces = (r && r.ok && Array.isArray(r.pieces)) ? r.pieces : []; if (S.tab === 'place' && S.src === 'pieces') render(true); });
@@ -842,19 +859,24 @@
   /* ---------- actions ---------- */
   async function act(a, el) {
     const it = S.items[S.sel], t = S.tab;
+    log(`pressed ${a} on ${t}${S.pick ? `, making ${S.pick.name}, step ${S.pick.step || 2}` : ''}`);
     switch (a) {
       case 'pickCancel': S.pick = null; post('pickCancel'); render(true); return;
       case 'newRoom': {
-        const v = await ask('New room at my spot', 'Stand at the door, facing it. Then pick a shell and mark the way out inside.', [
-          { label: 'Short name (for commands and history)', ph: 'greenroom', max: 32 }, { label: 'Door words players read', ph: 'Green Room', max: 40 }], 'Pick a shell');
+        let name;
+        const v = await ask('New room at my spot', 'Stand at the door, facing it. Everyone can go in. You can change that later in the room.', [
+          { label: 'Short name: letters, numbers, - or _', ph: 'greenroom', max: 32 }, { label: 'Door words players read', ph: 'Green Room', max: 40 }], 'Pick a shell',
+        async (vals, closed) => {
+          const r = await post('roomNew', { name: vals[0], label: vals[1], access: { open: true } });
+          if (closed()) { if (r && r.ok) post('pickCancel'); return null; }
+          if (!r || !r.ok) return (r && r.err) || 'That did not work';
+          name = r.name; return null;
+        });
         if (!v) return;
-        await loadPickers();
-        S.acc.new = accCopy({ open: true });
-        const acc = await askAccess(`Who can go in to ${v[1]}?`);
-        if (!acc) return;
-        const r = await post('roomNew', { name: v[0], label: v[1], access: acc });
-        if (!result(r)) return;
-        S.pick = { name: v[0], label: v[1], step: 2 }; setTab('rooms'); return;
+        S.pick = { name, label: v[1], step: 3 };
+        S.shellSrc = 'shells'; S.q.shells = ''; S.chip.shells = 'all';
+        if (S.tab === 'shells') q.value = '';
+        setTab('shells'); return;
       }
       case 'decorate': if (!it) return; S.here = it.name; post('decorate', { name: it.name }).then((r) => { if (result(r)) setTab('place'); }); return;
       case 'decorateRoom': { const n = el.dataset.n; S.here = n; post('decorate', { name: n }).then((r) => { if (result(r)) setTab('place'); }); return; }

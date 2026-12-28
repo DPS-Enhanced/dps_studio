@@ -143,7 +143,6 @@ button:focus-visible,.chip:focus-visible,.mode:focus-visible{outline:2px solid v
 .addrow input:focus,.sel:focus{outline:0;border-color:var(--cd-sun)}
 .addrow label.small{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--cd-dim);flex:1;min-width:140px}
 select.sel{flex:0 0 auto;max-width:180px}
-#acc-modal{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto}
 #prompt i.fa-lock{color:var(--cd-sun);font-size:16px;width:28px;text-align:center}
 /* DPS 2026-10-20 (Damon): one flow for every room — step bar, three choices, greyed taken interiors */
 #banner .flowtop{display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap}
