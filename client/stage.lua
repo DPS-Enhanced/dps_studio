@@ -18,7 +18,7 @@ StudioC.Stage = Stage
 local on, stopAsked = false, false
 local cam, back, backH, wasGod, sheet, lamps, fov, near
 local cutWait, lookWait
-local hour, slips = 12, 0   -- the hour the stage holds, and how often the game was found on another one
+local hour, slips, slipHour = 12, 0, 0   -- the hour the stage holds (nil: none), how often the game was on another one, and which
 
 RegisterNUICallback('stageLookDone', function(d, cb)
     if lookWait and d and d.model == lookWait.model then lookWait.settle(type(d.mean) == 'number' and d or false) end
@@ -59,13 +59,11 @@ local function drawLamps()
     for _, l in ipairs(lamps) do DrawLightWithRange(l.x, l.y, l.z, 255, 255, 255, l.range, l.power) end
 end
 
--- The weather script puts the clock back to the world's time every second or two, and a shell flashes
--- each time. It has a pause for this, for this player's game only.
-local WEATHER <const> = 'night_natural_disasters'
-local function pauseSync(pause)
-    if GetResourceState(WEATHER) ~= 'started' then return end
-    local ok, why = pcall(function() exports[WEATHER]:PauseSynchronization(pause) end)
-    if not ok then print(('[dps-studio] photo: %s was not paused: %s'):format(WEATHER, tostring(why))) end
+-- Inside a shell the stage never sets the clock: whatever else sets it as well makes the shell flash
+-- (seen 20, 24, 26 and 27 Dec 2026). The pictures are taken in the server's own night instead.
+local function isNight()
+    local now = GetClockHours()
+    return now >= 21 or now < 5
 end
 
 local function restore()
@@ -73,11 +71,11 @@ local function restore()
     if cam then DestroyCam(cam, false); cam = nil end
     DisplayHud(true)
     DisplayRadar(true)
-    NetworkClearClockTimeOverride()
+    if hour then NetworkClearClockTimeOverride() end
     ClearWeatherTypePersist()
     SetRainLevel(-1.0)   -- rain follows the weather again
-    pauseSync(false)
-    print(('[dps-studio] photo stage closed: held %02d:00, the clock slipped %d times'):format(hour, slips))
+    print(('[dps-studio] photo stage closed: %s, the clock was elsewhere %d times%s'):format(hour and ('held %02d:00'):format(hour) or 'clock left alone', slips,
+        slips > 0 and (', last at %02d:00'):format(slipHour) or ''))
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
 end
 
@@ -85,12 +83,16 @@ function Stage.Running() return on end
 function Stage.Stopped() return stopAsked end
 
 ---Sets the stage up: the admin hidden and safe, midday, clear sky, no HUD. False when it is in use.
----`sealed` is for pictures inside a shell: midnight instead, because the midday sun shines through
----the walls even with the seal of dps_core on (seen 27 Dec 2026). Only this player's game is changed.
-function Stage.Open(sealed)
+---`sealed` is for inside a shell: no sun (dps_core) and the clock is left alone. `night` says it has to
+---be night on the server, for pictures: the midday sun shines through the walls even with that seal on.
+function Stage.Open(sealed, night)
     if on then return false end
+    if night and not isNight() then
+        lib.notify({ type = 'error', duration = 12000, description = 'It has to be night for shell photos. Type /midnight and then /freezetime, and start again.' })
+        return false
+    end
     on, stopAsked, sheet, lamps = true, false, nil, nil
-    hour, slips = sealed and 0 or 12, 0
+    hour, slips, slipHour = not sealed and 12 or nil, 0, 0
     StudioC.SetBusy(true)   -- also puts the DPS HUD away (client/panel.lua)
     local ped = cache.ped
     back, backH = GetEntityCoords(ped), GetEntityHeading(ped)
@@ -107,13 +109,17 @@ function Stage.Open(sealed)
     near = GetCamNearClip(cam)
     SetCamActive(cam, true)
     RenderScriptCams(true, false, 0, true, true)
-    pauseSync(true)
     CreateThread(function()
         while on do
             HideHudAndRadarThisFrame()
             -- The hour and a clear sky, set again every frame: set once, both drift back mid run.
-            if GetClockHours() ~= hour then slips = slips + 1 end
-            NetworkOverrideClockTime(hour, 0, 0)
+            local now = GetClockHours()
+            if hour and now ~= hour or night and not isNight() then slips, slipHour = slips + 1, now end
+            if hour then NetworkOverrideClockTime(hour, 0, 0) end
+            if night and slips > 120 and not stopAsked then
+                stopAsked = true
+                lib.notify({ type = 'error', duration = 12000, description = 'It is no longer night, so the shell photos stopped. Type /midnight and /freezetime, and start again.' })
+            end
             SetWeatherTypeNowPersist(sealed and 'CLEAR' or 'EXTRASUNNY')
             SetRainLevel(0.0)
             drawSheet()
@@ -168,7 +174,7 @@ local function shoot()
         lib.callback.await('dps-studio:shoot', false)
         Wait(50)
         data = lib.callback.await('dps-studio:shoot', false)
-        if hour == 12 or slips == before then break end   -- inside a shell a slipped clock lets the sun in: again
+        if hour or slips == before then break end   -- inside a shell a slipped clock lets the sun in: again
         print(('[dps-studio] photo: the clock slipped %d times, try %d'):format(slips - before, try))
         Wait(100)
     end

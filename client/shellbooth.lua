@@ -143,7 +143,7 @@ end
 function StudioC.ShellBooth(models)
     local Stage = StudioC.Stage
     if type(models) ~= 'table' or #models == 0 then return end
-    if not Stage.Open(true) then return end
+    if not Stage.Open(true, true) then return end
     local at = Stage.SPOT
     local done, skipped, total = 0, 0, #models
     local started = GetGameTimer()
