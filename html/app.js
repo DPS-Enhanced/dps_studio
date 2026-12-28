@@ -341,7 +341,7 @@
       h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
-      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + checkButton() + shellButton();
+      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + doorButton() + checkButton() + shellButton();
     else if (t === 'portals') { const w = S.portals.filter((p) => !p.b).length; h = `<span class="grow">${S.portals.length} portals${w ? ', ' + w + ' waiting for the other side' : ''}.</span><button class="btn pri" data-a="portalNew">New portal: one side at my spot</button>`; }
     else if (t === 'spots') h = `<span class="grow">${S.spots.length} spots, newest first.</span><button class="btn pri" data-a="markSpot">Mark my spot</button>`;
     else if (t === 'doors') h = `<span class="grow">${S.doors.length} doors in the city's lock system.</span><button class="btn pri" data-a="doorNew">New door</button>`;
@@ -536,7 +536,17 @@
     if (!list.length) return '<span class="badge on">Every shell checked</span>';
     return `<button class="btn" data-a="shellCheck"><i class="fa-solid fa-list-check"></i>&nbsp;${again ? `Check the ${list.length} bad ones again` : `Check all shells · ${list.length.toLocaleString('en-US')} to go`}</button>`;
   }
-  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about), check: p.check ? obj(p.check) : null } : null; if (S.shown && S.tab === 'shells') render(true); }); }
+  // The door finder (client/doorfind.lua): ten shells at a time, taken from all over the list.
+  function doorNeed() {
+    const P = S.shellPics;
+    return P && P.doors ? P.doors.filter((m) => !(P.check && P.check[m] === 'crashed')) : [];
+  }
+  const doorBatch = () => { const need = doorNeed(), by = Math.max(1, need.length / 10); return need.filter((_, i) => Math.floor(i / by) !== Math.floor((i - 1) / by)).slice(0, 10); };
+  function doorButton() {
+    const n = doorNeed().length;
+    return n ? `<button class="btn" data-a="doorFind"><i class="fa-solid fa-door-open"></i>&nbsp;Find front doors · ${n.toLocaleString('en-US')} to go</button>` : '';
+  }
+  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about), check: p.check ? obj(p.check) : null, doors: Array.isArray(p.doors) ? p.doors : [] } : null; if (S.shown && S.tab === 'shells') render(true); }); }
   // How bright a plain shot came out, so the booth can turn its lamps up or down.
   // `around`: the shell is seen from above, so what has the colour of the picture's edge is left out.
   function stageLook(model, dataUri, around) {
@@ -986,6 +996,13 @@
         const text = `${list.length.toLocaleString('en-US')} shells, about ${mins} minutes. The panel closes, and you are stood in each shell to see if the floor holds. Leave the game running. Backspace stops it, and it carries on next time.`;
         if (!await confirmBox('Check shells', text, 'Start')) return;
         post('shellCheck', { models: list }).then((r) => result(r)); return;
+      }
+      case 'doorFind': {
+        const list = doorBatch();
+        if (!list.length) return;
+        const text = `${list.length} shells. The panel closes and you stand in each one, in front of the best guess, marked in orange. E takes it, the arrow keys show the next guess, and Enter takes the spot you stand on. Backspace stops.`;
+        if (!await confirmBox('Find front doors', text, 'Start')) return;
+        post('doorFind', { models: list }).then((r) => result(r)); return;
       }
       case 'shellBooth': {
         const need = shellNeed();

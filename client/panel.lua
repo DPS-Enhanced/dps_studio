@@ -764,6 +764,8 @@ end)
 RegisterNUICallback('shellPhotos', function(_, cb)
     local r = lib.callback.await('dps-studio:shellPhotos', false) or {}
     r.check = lib.callback.await('dps-studio:checkList', false)
+    r.doors = {}
+    for i, s in ipairs(StudioC.DoorNeed() or {}) do r.doors[i] = s.model end
     cb(r)
 end)
 
@@ -774,6 +776,17 @@ RegisterNUICallback('shellCheck', function(d, cb)
     cb({ ok = true })
     CreateThread(function()
         runBooth(StudioC.ShellCheck, list)
+        show('shells')
+    end)
+end)
+
+RegisterNUICallback('doorFind', function(d, cb)
+    local list = type(d.models) == 'table' and d.models or {}
+    if #list == 0 then return cb({ ok = false, err = 'Every shell has its front door' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        runBooth(StudioC.DoorFind, list)
         show('shells')
     end)
 end)

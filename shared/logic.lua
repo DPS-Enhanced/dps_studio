@@ -729,6 +729,52 @@ function Studio.RankFloors(spots, bottom)
     return out, rooms
 end
 
+---Parts of a wall that are shaped like a door. A door stands a little in front of or behind its wall,
+---or is made of something else, from the floor to over head height, and stops there.
+---@param columns table[] the wall measured side by side: { low, mid, high, top }, each { d = how far, m = material } or nil
+---@param step number metres from one column to the next
+---@return table[] runs { middle (column, may be a half), width, score }
+function Studio.DoorRuns(columns, step)
+    local depths, count, wall, material = {}, {}, nil, nil
+    for i = 1, #columns do
+        local p = columns[i].mid
+        if p then
+            depths[#depths + 1] = p.d
+            count[p.m] = (count[p.m] or 0) + 1
+            if not material or count[p.m] > count[material] then material = p.m end
+        end
+    end
+    if #depths == 0 then return {} end
+    table.sort(depths)
+    wall = depths[(#depths + 1) // 2]
+    local function doorlike(c)
+        local l, m, h, t = c.low, c.mid, c.high, c.top
+        if not (l and m and h) or math.abs(l.d - m.d) > 0.08 or math.abs(h.d - m.d) > 0.08 then return nil end
+        local off = math.abs(m.d - wall)
+        local deep, other = off >= 0.015 and math.abs(l.d - wall) >= 0.015 and math.abs(h.d - wall) >= 0.015, m.m ~= material and l.m == m.m and h.m == m.m
+        if off > 0.35 or not (deep or other) then return nil end
+        if t and math.abs(t.d - m.d) < 0.015 and t.m == m.m then return nil end   -- goes on over door height: a piece of wall
+        return deep and other and 1.0 or 0.0
+    end
+    local runs, from, sure = {}, nil, 0.0
+    for i = 1, #columns + 1 do
+        local d = columns[i] and doorlike(columns[i])
+        if d then
+            from, sure = from or i, sure + d
+        elseif from then
+            local n = i - from
+            local width = n * step
+            if width >= 0.65 and width <= 2.4 then
+                -- a single door is about 0.95 m wide, a double one about 1.9
+                local score = math.max(3.0 - math.abs(width - 0.95) * 2.0, 2.5 - math.abs(width - 1.9) * 2.0) + sure / n
+                runs[#runs + 1] = { middle = (from + i - 1) / 2, width = width, score = score }
+            end
+            from, sure = nil, 0.0
+        end
+    end
+    return runs
+end
+
 ---Where the shell booth stands: the fewest spots that between them see the whole inside.
 ---`points` are floor spots { x, y, z }, `clear[i]` says a camera fits at i, and `sees(i, j)` that
 ---nothing solid is between two of them. Each view takes in the most spots not seen yet, so a

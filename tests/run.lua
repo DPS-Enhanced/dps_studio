@@ -417,5 +417,32 @@ do
     check('portal: the boss names a manager, who then changes the list', Studio.ManageApply(port, boss, 'manager_add', { cid = 'C1' }) and Studio.ManageApply(port, cop, 'group_set', { group = 'police', grade = 1 }, { police = true }) and Studio.MayEnterRoom(port, cop))
 end
 
+-- the door finder: what on a wall is shaped like a door
+do
+    local function wall(n, put)
+        local c = {}
+        for i = 1, n do
+            local function p(d, m) return { d = d or 0.5, m = m or 1 } end
+            c[i] = { low = p(), mid = p(), high = p(), top = p() }
+            if put then put(i, c[i], p) end
+        end
+        return c
+    end
+    local function door(from, to, d, m) return function(i, c, p) if i >= from and i <= to then c.low, c.mid, c.high = p(d, m), p(d, m), p(d, m) end end end
+    check('door finder: a flat wall has no door', #Studio.DoorRuns(wall(60), 0.1) == 0)
+    check('door finder: no wall at all', #Studio.DoorRuns({ {}, {}, {} }, 0.1) == 0 and #Studio.DoorRuns({}, 0.1) == 0)
+    local r = Studio.DoorRuns(wall(60, door(21, 30, 0.56)), 0.1)
+    check('door finder: a door set back in the wall, its middle and width', #r == 1 and r[1].middle == 25.5 and math.abs(r[1].width - 1.0) < 0.001)
+    check('door finder: a door flat in the wall, of another material', #Studio.DoorRuns(wall(60, door(21, 30, 0.5, 2)), 0.1) == 1)
+    check('door finder: a door at the end of the wall', #Studio.DoorRuns(wall(40, door(31, 40, 0.56)), 0.1) == 1)
+    check('door finder: a double door', #Studio.DoorRuns(wall(80, door(21, 39, 0.56)), 0.1) == 1)
+    check('door finder: a window is not a door', #Studio.DoorRuns(wall(60, function(i, c, p) if i > 20 and i < 31 then c.mid, c.high = p(0.56, 2), p(0.56, 2) end end), 0.1) == 0)
+    check('door finder: a pillar to the ceiling is not a door', #Studio.DoorRuns(wall(60, function(i, c, p) if i > 20 and i < 31 then for k in pairs(c) do c[k] = p(0.4) end end end), 0.1) == 0)
+    check('door finder: a cupboard far out from the wall is not a door', #Studio.DoorRuns(wall(60, door(21, 30, 0.05)), 0.1) == 0)
+    check('door finder: a narrow strip is not a door', #Studio.DoorRuns(wall(60, door(21, 23, 0.56)), 0.1) == 0)
+    local two = Studio.DoorRuns(wall(90, function(i, c, p) door(11, 20, 0.56, 2)(i, c, p) door(41, 55, 0.56)(i, c, p) end), 0.1)
+    check('door finder: the one the size of a door, of its own material, comes out higher', #two == 2 and two[1].score > two[2].score)
+end
+
 print(('%d checks, %s'):format(n, fails == 0 and 'ALL PASS' or (fails .. ' FAILED')))
 os.exit(fails == 0 and 0 or 1)

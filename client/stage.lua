@@ -268,6 +268,15 @@ function Stage.View(model, around)
     return data, seen or nil
 end
 
+---Lets the admin walk about in what stands on the stage, or puts them away again.
+function Stage.Walk(walk)
+    local ped = cache.ped
+    SetEntityCollision(ped, walk, walk)
+    FreezeEntityPosition(ped, not walk)
+    SetEntityVisible(ped, walk, false)
+    RenderScriptCams(not walk, false, 0, true, true)
+end
+
 ---Puts everything back and the admin where they stood.
 function Stage.Close()
     if not on then return end
