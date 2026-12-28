@@ -13,8 +13,9 @@ local FOV <const> = 65.0
 local PITCH <const> = -8.0
 local FOV_TOP <const> = 30.0
 local POWER <const> = 1.5        -- lamp strength for the first try of a picture
-local WANT <const> = 115         -- the brightness aimed for, 0 to 255
-local TRIES <const> = 4
+local WANT <const> = 110         -- the brightness aimed for, 0 to 255
+local WHITE <const> = 0.03       -- how much of a picture may be burnt out to white
+local TRIES <const> = 7
 
 local function valid(name) return type(name) == 'string' and #name <= 64 and name:match('^[%w_%-]+$') ~= nil end
 
@@ -68,25 +69,32 @@ local function lampsFor(spots, view, power)
     }
 end
 
----One picture, taken again with more or less lamp light until it is neither dark nor blown out.
+---One picture, taken again with more or less lamp light until it is neither dark nor burnt out. Once
+---one try was too bright and one too dark, the next goes between them.
 ---The strength that worked is where the next picture of the same shell starts.
 ---@return string? data, number power
-local function take(model, power, light)
-    local start, best, bestOff, bestPower = power, nil, nil, power
+local function take(model, power, light, above)
+    local start, best, bestOff, bestPower, bestSeen = power, nil, nil, power, nil
+    local low, high   -- the strongest light that was too dark, the weakest that was too bright
     for try = 1, TRIES do
         light(power)
-        Wait(500)   -- the game's eye takes a moment to get used to the light
-        local data, seen = StudioC.Stage.View(model)
+        Wait(500)   -- the light needs a few frames to settle
+        local data, seen = StudioC.Stage.View(model, above)
         if not data then break end
         if not seen then return data, power end
-        if seen.spread < 3 then
-            if try > 1 then return nil, start end   -- one flat colour, twice: nothing in view
+        if seen.spread < 3 and seen.blown < 0.5 then
+            if try > 1 and not best then return nil, start end   -- one flat colour, twice: nothing in view
         else
-            local off = math.abs(seen.mean - WANT) + seen.blown * 200
-            if not best or off < bestOff then best, bestOff, bestPower = data, off, power end
-            if seen.mean >= 80 and seen.mean <= 165 and seen.blown < 0.12 then break end
+            local off = math.abs(seen.mean - WANT) + seen.blown * 600
+            if not best or off < bestOff then best, bestOff, bestPower, bestSeen = data, off, power, seen end
+            if seen.mean >= 80 and seen.mean <= 150 and seen.blown < WHITE then break end
         end
-        power = (seen.mean > 165 or seen.blown >= 0.12) and power / 3 or power * 2.5
+        if seen.mean > 150 or seen.blown >= WHITE then high = power else low = power end
+        if low and high and high / low < 1.15 then break end
+        power = low and high and math.sqrt(low * high) or high and power / 3 or power * 2.5
+    end
+    if bestSeen then
+        print(('[dps-studio] shell %s%s: light %.3f, brightness %d, burnt out %.1f%%'):format(model, above and ' from above' or '', bestPower, math.floor(bestSeen.mean), bestSeen.blown * 100))
     end
     return best, bestPower
 end
@@ -131,11 +139,11 @@ local function photograph(model, at, hash)
     local wide = GetAspectRatio(false)
     local dist = math.max(short, long / wide) * 0.55 / math.tan(math.rad(FOV_TOP / 2)) + 3.0
     Stage.Look(vec3(mid.x, mid.y, floor + dist), turn, -90.0, FOV_TOP, dist - 2.1)
-    data = take(model, power, function(p)
+    data = take(model, power / math.max(1, #views), function(p)   -- every lamp of every view is on at once
         local all = {}
         for _, v in ipairs(views) do for _, l in ipairs(lampsFor(spots, v, p)) do all[#all + 1] = l end end
         Stage.Lamps(all)
-    end)
+    end, true)
     local above = data ~= nil and save('top', data)
     lib.callback.await('dps-studio:shellDone', false, model, done, above)
 end

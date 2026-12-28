@@ -1,6 +1,7 @@
 -- SHARED. Pack, use and type for every shell, so the Shells tab can be searched by words like
 -- "warehouse" or "office". Shells missing here still show, with no type.
 ShellMeta = {
+    ['traphouse_shell'] = { pack = 'DPS shells', use = 'work', type = 'store', furnished = false, note = 'barber shop' },
     -- 2026-10-27: rebuilt from the 26 Oct backup, only shells on disk now
     ['loft_shell'] = { pack = 'Fury pack', use = 'home', type = 'loft', furnished = true, note = 'one big room, open plan' },
     ['cozy_shell_u'] = { pack = 'Fury pack', use = 'home', type = 'apartment', furnished = false, note = '' },
@@ -235,7 +236,6 @@ ShellMeta = {
     ['k4_house1_empty'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
     ['k4_house2_empty'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
     ['k4_house3_empty'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
-    ['k4_house7_empty'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
     ['k4_house7_empty2'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
     ['k4_house8_empty'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
     ['k4_house9_empty'] = { pack = 'K4MB1 Empty', use = 'home', type = 'house', furnished = false, note = 'empty' },
