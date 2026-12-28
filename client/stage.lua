@@ -109,6 +109,9 @@ local function restore()
     startWeather()
 end
 
+---The light the place has by itself, in place of the flat photo light.
+function Stage.OwnLight() photoLight(false) end
+
 function Stage.Running() return on end
 function Stage.Stopped() return stopAsked end
 

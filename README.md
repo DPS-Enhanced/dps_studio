@@ -70,6 +70,10 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Pictures are 384 x 384 webp in `photos/peds/<model>.webp`, on your own server and address like the vehicle pictures. The `photos/peds` folder must exist.
 - Other scripts get the list on the game side with the `PedPhotos()` export: `{ base = address, have = { model = version } }`. A picture is at `<base>/<model>.webp`.
 
+**Interior and street photos (1.15.0, not yet seen in game)**
+
+The button "Interior and street photos" in the Shells tab photographs every closed room of the game that `dps_housing` offers, up to four pictures each, by day and in the room's own light, and the street door of every place from two sides. The first run is a test: 10 interiors and every street door. Later runs do what is left. Backspace stops, and a place that takes the game down is skipped next time. A street door that moves counts as a new one. The pictures show on the real estate screen.
+
 **Shell photos (1.11.0; the midnight light of 1.12.3 is not seen in game yet)**
 - One button on the Shells tab takes pictures of the inside of every shell. Many shells are sealed boxes, so the camera goes inside: up to four views, picked so that between them they see every room, and one from above with the roof left out.
 - The booth brings its own lamps and takes a picture again with more or less light until it is neither dark nor washed out. It stops `night_natural_disasters` while it runs and holds midnight on that admin's screen, so no sun shines through the walls; the weather script comes back on by itself, also when the admin leaves (1.12.7). It starts again with its own first weather and time.
@@ -123,7 +127,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - `/mapflyover` flies a top-down camera over every map pack listed in `flyover/targets.json` that has no picture yet. Pictures (1600 x 900 webp) are saved as text files in `flyover/shots/<pack>.txt`. Backspace stops. The next run continues.
 
 **Club crowds**
-- `/crowd` makes a venue where you stand and marks its dance spots and staff spots (DJ, bartender, bouncer). Each player's game shows the dancers and staff only while that player is inside the venue. A venue holds up to 80 dance spots and 12 staff spots, and shows at most 45 dancers. The crowd level is `off`, `light` or `packed`.
+- `/crowd` makes a venue where you stand and marks its dance spots and staff spots (DJ, bartender, bouncer). Each player's game shows the dancers and staff only while that player is inside the venue. Everybody sees the same people, and they change each day. Each one is put on the measured floor and shown once the feet are on it. A venue holds up to 80 dance spots and 12 staff spots, and shows at most 45 dancers. The crowd level is `off`, `light` or `packed`.
 - The After Hours dance spots, the dances and the patron models come from PichotM's `fivem-nightclub-ped` (MIT licence).
 
 ## Prerequisites

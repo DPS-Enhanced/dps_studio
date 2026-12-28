@@ -108,6 +108,59 @@ StudioCrowd.DEFAULTS = {
     },
 }
 
+---Dice that fall the same way for every player.
+local function dice(seed)
+    local n = seed % 2147483647
+    if n == 0 then n = 1 end
+    local function roll(low, high)
+        n = n * 48271 % 2147483647
+        return low + n % (high - low + 1)
+    end
+    for _ = 1, 5 do roll(0, 1) end
+    return roll
+end
+
+---Who is in a venue on a day: the same list in every player's game. A face comes back only when all
+---the others are used, as far from the first one as it can be, and nobody near does the same dance.
+---@return table people { model, spot, dance, at, roll, staff }
+function StudioCrowd.Plan(key, v, day)
+    local people, share = {}, StudioCrowd.LEVELS[v.level] or 0.0
+    if share <= 0 then return people end
+    local seed = day * 7919
+    for i = 1, #key do seed = (seed * 31 + key:byte(i)) % 2147483647 end
+    local roll = dice(seed)
+
+    local spots = {}
+    for i, s in ipairs(v.dance or {}) do spots[i] = s end
+    for i = #spots, 2, -1 do local j = roll(1, i); spots[i], spots[j] = spots[j], spots[i] end
+
+    local dances = { f = {}, m = {} }
+    for _, d in ipairs(StudioCrowd.DANCES) do local t = dances[d:find('female') and 'f' or 'm']; t[#t + 1] = d end
+    for _, t in pairs(dances) do for i = #t, 2, -1 do local j = roll(1, i); t[i], t[j] = t[j], t[i] end end
+
+    local used, next = {}, { f = 0, m = 0 }
+    for i = 1, math.min(StudioCrowd.MAX, math.floor(#spots * share + 0.5)) do
+        local s, best, bestScore = spots[i], nil, nil
+        for _, m in ipairs(StudioCrowd.MODELS) do
+            local near = 1000.0
+            for _, u in ipairs(used[m] or {}) do near = math.min(near, ((u.x - s.x) ^ 2 + (u.y - s.y) ^ 2) ^ 0.5) end
+            local score = near - #(used[m] or {}) * 2000 + roll(0, 100) / 1000
+            if not used[m] then score = score + roll(0, 100) end
+            if not bestScore or score > bestScore then best, bestScore = m, score end
+        end
+        used[best] = used[best] or {}
+        table.insert(used[best], s)
+        local sex = best:find('_f_') and 'f' or 'm'
+        next[sex] = next[sex] % #dances[sex] + 1
+        people[#people + 1] = { model = best, spot = s, dance = dances[sex][next[sex]], at = roll(0, 90) / 100, roll = dice(seed + i * 104729) }
+    end
+    for i, s in ipairs(v.staff or {}) do
+        local def = StudioCrowd.STAFF[s.kind]
+        if def then people[#people + 1] = { model = def.model, spot = s, staff = def, at = 0.0, roll = dice(seed + i * 15485863) } end
+    end
+    return people
+end
+
 ---Clean a venue key: lower case letters, numbers and _ only, 2 to 32 long.
 function StudioCrowd.CleanKey(k)
     if type(k) ~= 'string' then return nil end

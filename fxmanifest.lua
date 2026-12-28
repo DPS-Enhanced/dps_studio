@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors, voices and history on one panel.'
-version '1.14.0'
+version '1.15.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -27,6 +27,7 @@ client_scripts {
     'client/floor.lua',    -- where to stand in a shell: shellcheck.lua, shellbooth.lua and panel.lua need it
     'client/shellcheck.lua',
     'client/shellbooth.lua',
+    'client/placebooth.lua', -- needs floor.lua and stage.lua
     'client/doorfind.lua',  -- needs floor.lua and stage.lua
     'client/carbooth.lua',
     'client/flyover.lua',
