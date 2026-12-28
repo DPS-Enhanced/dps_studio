@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors and history on one panel.'
-version '1.12.4'
+version '1.12.5'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -35,6 +35,7 @@ client_scripts {
     'client/portals.lua',  -- portals: two places joined, made one side at a time (/portal, /portals)
     'client/panel.lua',
     'client/crowds.lua',
+    'client/falls.lua',    -- who falls near you, for the game log
 }
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
