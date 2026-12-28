@@ -243,6 +243,31 @@ local ah = StudioCrowd.DEFAULTS.after_hours
 check('crowds: After Hours starts packed with a dance floor and a DJ', ah.level == 'packed' and #ah.dance >= 40 and ah.staff[1].kind == 'dj')
 check('crowds: dances and patron models listed', #StudioCrowd.DANCES >= 50 and #StudioCrowd.MODELS >= 10)
 check('crowds: levels off < light < packed', StudioCrowd.LEVELS.off == 0 and StudioCrowd.LEVELS.light < StudioCrowd.LEVELS.packed)
+do
+    local a, b, c = StudioCrowd.Plan('after_hours', ah, 20000), StudioCrowd.Plan('after_hours', ah, 20000), StudioCrowd.Plan('after_hours', ah, 20001)
+    local same, other, uses, sex, near, dancers = #a == #b, false, {}, true, 99, 0
+    for i, p in ipairs(a) do
+        same = same and p.model == b[i].model and p.spot == b[i].spot and p.dance == b[i].dance and p.at == b[i].at and p.roll(0, 999) == b[i].roll(0, 999)
+        other = other or not c[i] or p.model ~= c[i].model
+        if not p.staff then
+            dancers = dancers + 1
+            uses[p.model] = (uses[p.model] or 0) + 1
+            sex = sex and (p.model:find('_f_') ~= nil) == (p.dance:find('female') ~= nil)
+            for j = 1, i - 1 do
+                if a[j].model == p.model then near = math.min(near, ((a[j].spot.x - p.spot.x) ^ 2 + (a[j].spot.y - p.spot.y) ^ 2) ^ 0.5) end
+            end
+        end
+    end
+    local most = 0
+    for _, n in pairs(uses) do most = math.max(most, n) end
+    check('crowds: every player gets the same people', same)
+    check('crowds: another day, other people', other)
+    check('crowds: 45 dancers and the DJ', dancers == 45 and #a == 46)
+    check('crowds: a face at most twice', most <= 2)
+    check('crowds: the dance fits the dancer', sex)
+    print(('crowds: closest two of the same face are %.1f m apart'):format(near))
+    check('crowds: off is empty', #StudioCrowd.Plan('x', { level = 'off', dance = ah.dance }, 1) == 0)
+end
 check('crowds: venue names cleaned', StudioCrowd.CleanKey('Split Sides') == 'split_sides' and StudioCrowd.CleanKey('x') == nil and StudioCrowd.CleanKey(5) == nil)
 print(('interiors offered: %d walk-in, %d drive-in game ones + bob74'):format(walk, drive))
 -- room managers (DPS 2026-11-12): owner = person or group, ranks respected, staff not needed

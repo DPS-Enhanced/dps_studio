@@ -123,7 +123,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - `/mapflyover` flies a top-down camera over every map pack listed in `flyover/targets.json` that has no picture yet. Pictures (1600 x 900 webp) are saved as text files in `flyover/shots/<pack>.txt`. Backspace stops. The next run continues.
 
 **Club crowds**
-- `/crowd` makes a venue where you stand and marks its dance spots and staff spots (DJ, bartender, bouncer). Each player's game shows the dancers and staff only while that player is inside the venue. A venue holds up to 80 dance spots and 12 staff spots, and shows at most 45 dancers. The crowd level is `off`, `light` or `packed`.
+- `/crowd` makes a venue where you stand and marks its dance spots and staff spots (DJ, bartender, bouncer). Each player's game shows the dancers and staff only while that player is inside the venue. Everybody sees the same people, and they change each day. Each one is put on the measured floor and shown once the feet are on it. A venue holds up to 80 dance spots and 12 staff spots, and shows at most 45 dancers. The crowd level is `off`, `light` or `packed`.
 - The After Hours dance spots, the dances and the patron models come from PichotM's `fivem-nightclub-ped` (MIT licence).
 
 ## Prerequisites

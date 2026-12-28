@@ -19,16 +19,89 @@ local function despawn(key)
     peds[key] = nil
 end
 
-local function place(hash, s)
-    local p = CreatePed(4, hash, s.x, s.y, s.z, s.h or 0.0, false, true)
-    SetEntityHeading(p, (s.h or 0.0) + 0.0)
+local WORLD <const>, THINGS <const> = 1, 16
+local TOES <const> = { 2108, 20781 }
+local TOE_UP <const> = 0.03      -- metres a toe bone is above the floor when the foot is on it
+local LOAD_TIME <const> = 20000  -- ms the room gets to load before a spot is left out
+
+---The real floor at a spot: the closest one to the saved height, never the saved height itself.
+local function floorAt(s)
+    local best
+    for _, what in ipairs({ WORLD, WORLD + THINGS }) do
+        local ray = StartExpensiveSynchronousShapeTestLosProbe(s.x, s.y, s.z + 1.2, s.x, s.y, s.z - 3.0, what, 0, 7)
+        local _, hit, at = GetShapeTestResult(ray)
+        if (hit == true or hit == 1) and (not best or math.abs(at.z - s.z) < math.abs(best - s.z)) then best = at.z end
+    end
+    return best
+end
+
+---Face and clothes from the plan's dice, so every player sees the same person.
+local function dress(ped, roll)
+    for part = 0, 11 do
+        local kinds = GetNumberOfPedDrawableVariations(ped, part)
+        if kinds > 0 then
+            local kind = roll(0, kinds - 1)
+            local colours = GetNumberOfPedTextureVariations(ped, part, kind)
+            local colour = colours > 0 and roll(0, colours - 1) or 0
+            if colours > 0 and IsPedComponentVariationValid(ped, part, kind, colour) then
+                SetPedComponentVariation(ped, part, kind, colour, 0)
+            else
+                SetPedComponentVariation(ped, part, 0, 0, 0)
+            end
+        end
+    end
+    ClearAllPedProps(ped)
+end
+
+---One person, on the floor and not to be seen yet.
+local function place(hash, s, floor, roll)
+    local p = CreatePed(4, hash, s.x, s.y, floor, (s.h or 0.0) + 0.0, false, true)
+    SetEntityAlpha(p, 0, false)
     FreezeEntityPosition(p, true)
+    SetEntityCoordsNoOffset(p, s.x, s.y, floor + 1.0, false, false, false)
+    SetEntityHeading(p, (s.h or 0.0) + 0.0)
     SetEntityInvincible(p, true)
     SetBlockingOfNonTemporaryEvents(p, true)
     SetPedCanRagdoll(p, false)
-    SetPedRandomComponentVariation(p, 0)
-    SetPedRandomProps(p)
+    dress(p, roll)
     return p
+end
+
+---The lowest toe over half a second of the dance, against the floor. Off by more than a finger: put right.
+local function settle(people, stale)
+    for _ = 1, 10 do
+        Wait(50)
+        if stale() then return 0.0 end
+        for _, one in ipairs(people) do
+            if DoesEntityExist(one.ped) then
+                ForcePedAiAndAnimationUpdate(one.ped, false, false)
+                for _, bone in ipairs(TOES) do
+                    local z = GetPedBoneCoords(one.ped, bone, 0.0, 0.0, 0.0).z
+                    if not one.low or z < one.low then one.low = z end
+                end
+            end
+        end
+    end
+    local most = 0.0
+    for _, one in ipairs(people) do
+        local off = one.low and one.low - one.floor - TOE_UP or 0.0
+        if math.abs(off) > 0.03 and math.abs(off) < 1.5 and DoesEntityExist(one.ped) then
+            local at = GetEntityCoords(one.ped)
+            SetEntityCoordsNoOffset(one.ped, at.x, at.y, at.z - off, false, false, false)
+            if math.abs(off) > math.abs(most) then most = off end
+        end
+    end
+    return most
+end
+
+local function show(people)
+    CreateThread(function()
+        for alpha = 51, 204, 51 do
+            for _, one in ipairs(people) do if DoesEntityExist(one.ped) then SetEntityAlpha(one.ped, alpha, false) end end
+            Wait(60)
+        end
+        for _, one in ipairs(people) do if DoesEntityExist(one.ped) then ResetEntityAlpha(one.ped) end end
+    end)
 end
 
 local function spawn(key)
@@ -36,56 +109,52 @@ local function spawn(key)
     if not v then return end
     despawn(key)
     local my = gen[key]
-    local list = {}
+    local list, people = {}, {}
     peds[key] = list
     local function stale() return gen[key] ~= my end
 
-    -- dancers: a shuffled share of the dance spots, by the venue's level
-    local share = StudioCrowd.LEVELS[v.level] or 0.0
-    local spots = {}
-    for i, s in ipairs(v.dance or {}) do spots[i] = s end
-    for i = #spots, 2, -1 do local j = math.random(i); spots[i], spots[j] = spots[j], spots[i] end
-    local count = math.min(StudioCrowd.MAX, math.floor(#spots * share + 0.5))
-    if count > 0 then
-        if not pcall(lib.requestAnimDict, StudioCrowd.DANCE_DICT, 10000) then return end
-        local models = {}
-        for _, m in ipairs(StudioCrowd.MODELS) do
-            local h = joaat(m)
-            if load(h) then models[#models + 1] = h end
+    local plan = StudioCrowd.Plan(key, v, GetCloudTimeAsInt() // 86400)
+    if #plan == 0 then return end
+    if not pcall(lib.requestAnimDict, StudioCrowd.DANCE_DICT, 10000) then return end
+
+    local untilT, out, saved = GetGameTimer() + LOAD_TIME, 0, 0.0
+    for i, one in ipairs(plan) do
+        local floor = floorAt(one.spot)
+        while not floor and GetGameTimer() < untilT do   -- the room is still loading
+            Wait(250)
             if stale() then return end
+            floor = floorAt(one.spot)
         end
-        if #models == 0 then return end
-        for i = 1, count do
-            if stale() then return end
-            local p = place(models[math.random(#models)], spots[i])
-            TaskPlayAnim(p, StudioCrowd.DANCE_DICT, StudioCrowd.DANCES[math.random(#StudioCrowd.DANCES)], 8.0, -8.0, -1, 1, 0, false, false, false)
+        local def = one.staff
+        local h = joaat(one.model)
+        if floor and not load(h) and def and def.fallback then h = joaat(def.fallback); load(h) end
+        if stale() then return end
+        if floor and HasModelLoaded(h) then
+            local p = place(h, one.spot, floor, one.roll)
             list[#list + 1] = p
-            if i % 6 == 0 then Wait(0) end   -- spread the work over a few frames
+            people[#people + 1] = { ped = p, floor = floor }
+            if math.abs(one.spot.z - floor) > math.abs(saved) then saved = one.spot.z - floor end
+            local dict, clip = def and def.dict or StudioCrowd.DANCE_DICT, def and def.clip or one.dance
+            if def and not def.dict then
+                TaskStartScenarioInPlace(p, def.scenario, 0, true)
+            elseif pcall(lib.requestAnimDict, dict, 5000) then
+                if stale() then return end
+                TaskPlayAnim(p, dict, clip, 8.0, -8.0, -1, 1, one.at, false, false, false)
+            end
+            SetModelAsNoLongerNeeded(h)
+        else
+            out = out + 1
         end
-        for _, h in ipairs(models) do SetModelAsNoLongerNeeded(h) end
+        if i % 3 == 0 then Wait(0) end   -- spread the work over a few frames
+        if stale() then return end
     end
 
-    -- staff: DJ, bartenders, bouncers (whenever the venue is not off)
-    if share > 0 then
-        for _, s in ipairs(v.staff or {}) do
-            local def = StudioCrowd.STAFF[s.kind]
-            if def then
-                local h = joaat(def.model)
-                if not load(h) and def.fallback then h = joaat(def.fallback); load(h) end
-                if stale() then return end
-                if HasModelLoaded(h) then
-                    local p = place(h, s)
-                    if def.dict and pcall(lib.requestAnimDict, def.dict, 5000) then
-                        TaskPlayAnim(p, def.dict, def.clip, 8.0, -8.0, -1, 1, 0, false, false, false)
-                    elseif def.scenario then
-                        TaskStartScenarioInPlace(p, def.scenario, 0, true)
-                    end
-                    list[#list + 1] = p
-                    SetModelAsNoLongerNeeded(h)
-                end
-            end
-        end
-    end
+    Wait(800)   -- the dance blends in first
+    if stale() then return end
+    local most = settle(people, stale)
+    if stale() then return end
+    show(people)
+    lib.print.info(('crowd %s: %d people, %d left out, saved height was off by %.2f m at most, feet put right by %.2f m at most'):format(key, #people, out, saved, most))
 end
 
 local function setVenues(list)
