@@ -18,6 +18,22 @@ local pick   -- { name, label, entrance = {x,y,z,h} } while making or redoing a 
 local function nui(msg) SendNUIMessage(msg) end
 local function notify(ok, text) lib.notify({ type = ok and 'success' or 'error', description = text }) end
 
+---One line in the server log, so a step that goes wrong can be read back later.
+---@param level? 'warn' | 'error'
+local function log(text, level)
+    if GetResourceState('dps_core') == 'started' then exports.dps_core:Log(text, level) else print('[dps-studio] ' .. text) end
+end
+
+local function logSave(d, ok, err)
+    if ok then log(('room %s saved: %s'):format(d.name, d.shell or d.ipl))
+    else log(('room %s not saved: %s'):format(d.name, err or 'no reason given'), 'warn') end
+end
+
+RegisterNUICallback('log', function(d, cb)
+    cb({ ok = true })
+    if type(d.text) == 'string' then log('panel: ' .. d.text, (d.level == 'warn' or d.level == 'error') and d.level or nil) end
+end)
+
 -- ---------------------------------------------------------------- admin flag
 RegisterNetEvent('dps-studio:admin', function(v) StudioC.isAdmin = v and true or false end)
 CreateThread(function() StudioC.isAdmin = lib.callback.await('dps-studio:isAdmin', false) and true or false end)
@@ -174,6 +190,7 @@ local function iplWalk()
                             name = pick.name, label = pick.label, entrance = pick.entrance, redo = pick.redo == true, access = pick.access,
                             exit = { x = p.x, y = p.y, z = p.z, h = GetEntityHeading(ped) } }
                 local ok, err = lib.callback.await('dps-studio:roomCreate', false, d)
+                logSave(d, ok, err)
                 if ok then
                     iplWalking = false
                     nui({ action = 'keys' })
@@ -218,7 +235,7 @@ local function previewShell(model)
     local h = joaat(model)
     pv.center, pv.minZ = BASE, BASE.z
     if not IsModelInCdimage(h) then return false, model .. ' is in the housing list but its file is not streamed' end
-    print(('[dps-studio] loading shell %s'):format(model))
+    log(('loading shell %s'):format(model))
     if not pcall(lib.requestModel, h, 15000) then return false, model .. ' did not load in time' end
     -- the preview may have ended, or another shell been picked, while this one loaded
     if not pv.on or pv.token ~= my then SetModelAsNoLongerNeeded(h); return false end
@@ -280,7 +297,7 @@ local function walk()
     local p = spots[1] or floorPoint()
     do
         local mn, mx = GetModelDimensions(pv.hash)
-        print(('[dps-studio] walk in %s: %d spots, %d floors with rooms, put at %.1f %.1f %.1f, %s of 8 walls, shell floor %.1f top %.1f, size %.1f x %.1f x %.1f')
+        log(('walk in %s: %d spots, %d floors with rooms, put at %.1f %.1f %.1f, %s of 8 walls, shell floor %.1f top %.1f, size %.1f x %.1f x %.1f')
             :format(tostring(pv.model), #spots, levels, p.x, p.y, p.z, tostring(spots[1] and spots[1].walls), pv.minZ, BASE.z + mx.z,
                 mx.x - mn.x, mx.y - mn.y, mx.z - mn.z))
     end
@@ -322,6 +339,7 @@ local function walk()
                 local d = { name = pick.name, label = pick.label, shell = pv.model, entrance = pick.entrance, redo = pick.redo == true, access = pick.access,
                             exit = { x = off.x, y = off.y, z = off.z, h = GetEntityHeading(ped2) } }
                 local ok, err = lib.callback.await('dps-studio:roomCreate', false, d)
+                logSave(d, ok, err)
                 if ok then
                     pv.walking = false
                     StudioC.SetBusy(false)
@@ -523,9 +541,12 @@ RegisterNUICallback('roomNew', function(d, cb)
         if cache.vehicle then return cb({ ok = false, err = 'Get out of the vehicle first' }) end
         entrance = mySpot()
     end
-    pick = { name = d.name, label = d.label, entrance = entrance, redo = d.keepDoor == true,
+    -- the name as it is saved ("My Room" is my_room), so the later steps find the room by it
+    local name = d.keepDoor and d.name or Studio.CleanName(d.name)
+    pick = { name = name, label = d.label, entrance = entrance, redo = d.keepDoor == true,
              access = Studio.CleanAccess(d.access or (d.keepDoor and StudioC.rooms[d.name] and StudioC.rooms[d.name].data.access) or nil) }
-    cb({ ok = true })
+    log(('making room %s, door at %.1f, %.1f, %.1f'):format(name, entrance.x, entrance.y, entrance.z))
+    cb({ ok = true, name = name })
 end)
 
 RegisterNUICallback('pickCancel', function(_, cb) pick = nil; cb({ ok = true }) end)
@@ -648,6 +669,7 @@ RegisterNUICallback('placeWalk', function(_, cb)
                             name = pick.name, label = pick.label, entrance = pick.entrance, redo = pick.redo == true,
                             exit = { x = p.x, y = p.y, z = p.z, h = GetEntityHeading(ped) } }
                 local ok, err = lib.callback.await('dps-studio:roomCreate', false, d)
+                logSave(d, ok, err)
                 if ok then
                     placeWalking = false
                     local made = pick
