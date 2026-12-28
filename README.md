@@ -70,7 +70,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Pictures are 384 x 384 webp in `photos/peds/<model>.webp`, on your own server and address like the vehicle pictures. The `photos/peds` folder must exist.
 - Other scripts get the list on the game side with the `PedPhotos()` export: `{ base = address, have = { model = version } }`. A picture is at `<base>/<model>.webp`.
 
-**Interior and street photos (1.15.0, not yet seen in game)**
+**Interior and street photos (1.15.0, used in game 28 December)**
 
 The button "Interior and street photos" in the Shells tab photographs every closed room of the game that `dps_housing` offers, up to four pictures each, by day and in the room's own light, and the street door of every place from two sides. The first run is a test: 10 interiors and every street door. Later runs do what is left. Backspace stops, and a place that takes the game down is skipped next time. A street door that moves counts as a new one. The pictures show on the real estate screen.
 
@@ -92,7 +92,7 @@ The button "Interior and street photos" in the Shells tab photographs every clos
 **Shells**
 - Preview any shell in the sky, orbit the camera, and walk inside before you use it.
 - **You start in a room (1.12.0, tested in game).** Studio measures every floor of the shell and starts you where there are walls round you, not in the gap under the house. **H** goes to the next floor first, then to other spots. If a place does not hold you, the next one is tried.
-- **Find front doors (1.13.0, not seen in game yet).** A home can only be made in a shell once its front door is known. This takes ten shells at a time, goes along their walls and stands you in front of the best guess, marked in orange. **E** takes it, the **arrow keys** show the next guess, **Enter** takes the spot you stand on, facing into the room, **Delete** skips the shell and **Backspace** stops. dps_housing saves it, with the name and type it has for that shell; Prepare a shell changes those later. The game log says which guess was right. Needs dps_housing.
+- **Find front doors (1.13.0, used in game 28 December).** A home can only be made in a shell once its front door is known. This takes ten shells at a time, goes along their walls and stands you in front of the best guess, marked in orange. **E** takes it, the **arrow keys** show the next guess, **Enter** takes the spot you stand on, facing into the room, **Delete** skips the shell and **Backspace** stops. dps_housing saves it, with the name and type it has for that shell; Prepare a shell changes those later. The game log says which guess was right. Needs dps_housing.
 - **Check all shells (1.12.0, not seen in game yet).** One button stands you in every shell in turn and sees if the floor holds. **Backspace** stops it; the button carries on where it stopped. A shell that takes the game down is marked and left out of later runs. The shell you pick shows its result, and when all are done the button checks the bad ones again. The numbers behind each result are in the game log and in `dps_studio_shellcheck`.
 
 **Inspect**
@@ -198,13 +198,13 @@ feature and nothing else.
   says how the body was at each step. Not seen in game yet.
 - **28 December 2026, 1.17.0.** Interior photos are quicker: the best two views of a room, taken as soon as they are
   sharp, from the floors `dps_housing` measured. A dark picture is brightened after it is taken, a blank wall is thrown
-  away. Not seen in game yet.
+  away. Used in game 28 December: 348 of 382 pictures good.
 - **28 December 2026, 1.16.2.** Interior photos: the camera tells the game which room it is in, so a room is never half
   drawn. It finds the floor in tall rooms and rooms with levels, lights a dark room with bright windows, leaves out views
   from outside, the screen stays black between pictures, and it waits until the picture stops getting sharper. It picks the angles with
-  depth and furniture, never with something right in front of the camera, and no longer waits on a floor that is not there. Not seen in game yet.
+  depth and furniture, never with something right in front of the camera, and no longer waits on a floor that is not there. Used in game 28 December.
 - **28 December 2026, 1.16.1.** Interior photos wait until the room is loaded and sharp, and the camera stays inside
-  the room. A room or a street that will not load is skipped, not photographed empty. Needs `dps_housing` 2.27.0. Not seen in game yet.
+  the room. A room or a street that will not load is skipped, not photographed empty. Needs `dps_housing` 2.27.0. Used in game 28 December.
 - **28 December 2026, 1.16.0.** Making a room is easier to follow. "Pick a shell" opens the shell list at once, and
   everyone can go in until you change it in the room. A refused name stays on screen with the reason. Every step,
   every refusal and every screen error goes to the server log. Not seen in game yet.
