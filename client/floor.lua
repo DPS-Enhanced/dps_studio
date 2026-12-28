@@ -6,7 +6,7 @@
 StudioC = StudioC or {}
 
 local COLUMNS <const> = 160      -- how many places the shell's box is measured in
-local HEAD_MIN <const>, HEAD_MAX <const> = 1.9, 12.0   -- from floor to ceiling
+local HEAD_MIN <const>, HEAD_MAX <const> = 1.8, 12.0   -- from floor to ceiling
 local TIGHT <const> = 0.35       -- a wall nearer than this leaves no room to stand
 
 local AROUND = {}

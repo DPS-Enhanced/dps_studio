@@ -10,7 +10,7 @@ StudioPacks = {
         'k4_apa1_empty', 'k4_apa2_empty', 'k4_apa3_empty',
         'k4_classic6_empty', 'k4_highend6_empty', 'k4_highend7_empty',
         'k4_house12_empty', 'k4_house13_empty', 'k4_house1_empty', 'k4_house2_empty', 'k4_house3_empty',
-        'k4_house7_empty', 'k4_house7_empty2', 'k4_house8_empty', 'k4_house9_empty',
+        'k4_house7_empty2', 'k4_house8_empty', 'k4_house9_empty',
         'k4_manor1_empty', 'k4_michael_empty', 'k4_modern10_empty', 'k4_modern3_empty', 'k4_modern4_empty',
         'k4_modern6_empty', 'k4_modern8_empty', 'k4_modern9_empty', 'k4_ranch2_empty', 'k4_richman1_empty',
         'k4_trevor1_empty', 'k4_v16mid4_empty', 'k4_vwhouse2_empty', 'k4_vwmansion1_empty',
@@ -28,7 +28,7 @@ StudioPacks = {
     },
     ['dps_shells'] = {
         -- left out, it crashes the Enhanced game when built (7 Dec 2026): free_shell1
-        'appartment', 'barbers_shell', 'caravan_shell', 'frankelientje', 'unfurnished_free_shell1',
+        'appartment', 'caravan_shell', 'frankelientje', 'unfurnished_free_shell1',
         'gunshop_shell', 'methlab_shell', 'micheal_shell', 'moto_shell01_shell', 'pb_haus_shell_001',
         'playerhouse_appartment_motel', 'playerhouse_hotel', 'playerhouse_tier1', 'playerhouse_tier1_full',
         'playerhouse_tier2', 'playerhouse_tier3', 'tante_shell', 'traphouse_shell', 'trevors_shell',
