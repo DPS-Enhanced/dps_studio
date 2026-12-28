@@ -133,7 +133,7 @@ local function photoRoom(room)
         StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
         local ready = exports.dps_housing:RoomSettle(v.pos.x, v.pos.y, v.pos.z)
         if i == 1 then
-            if not ready then return 'notloaded' end
+            if not ready then return 'notready' end
             Wait(2500)   -- the furniture and the walls sharpen up
         end
         local data = take(room.name, v)
@@ -141,6 +141,19 @@ local function photoRoom(room)
     end
     if done == 0 then return 'empty' end
     lib.callback.await('dps-studio:shellDone', false, room.name, done, false)
+end
+
+---Waits until the street round a spot is loaded.
+local function streetReady(at)
+    local t = GetGameTimer() + 10000
+    NewLoadSceneStartSphere(at.x, at.y, at.z, 80.0, 0)
+    local loaded
+    repeat
+        Wait(100)
+        loaded = IsNewLoadSceneLoaded()
+    until loaded or GetGameTimer() > t
+    NewLoadSceneStop()
+    return loaded
 end
 
 ---@return string? why
@@ -154,6 +167,7 @@ local function photoFront(front)
         floor = ray(door + vec3(0.0, 0.0, 1.2), door - vec3(0.0, 0.0, 3.0))
     until floor or GetGameTimer() > t
     if not floor then return 'nofloor' end
+    if not streetReady(door) then return 'notready' end
     Wait(3500)   -- the street sharpens up
 
     -- The saved spot can be in the wall: of the spot and four beside it, the one with the most air.
