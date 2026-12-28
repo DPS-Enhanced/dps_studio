@@ -103,6 +103,12 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Door access can be "Everyone" or "Staff only" on top of ox_doorlock's own groups, items, characters and passcode.
 - A room can own doors. Changing the room's access updates all of them.
 
+**Voices (1.14.0, not seen in game yet)**
+- The voice library of `dps-voice`. Every written line is kept there after the first time it is said, with who said it, the type of voice, mood, topic and area. Search it and press Enter to hear a line. Only you hear it.
+- *Put it on a ped*: aim at someone who stays put and click. They say the line when a player walks up (about 13 ft), everyone near hears it, then they stay quiet for two minutes. *On peds* lists them, to go there or take the line off.
+- *Live talk* shows what people with a model behind them said lately. It goes away by itself unless you press Keep.
+- *Labels* changes what search and scripts find the line by. Needs `dps-voice` 1.4.0 or newer; without it the tab says so.
+
 **History**
 - Every room change and door change is logged with who and when. Put a room back to before a change, restore a removed room, or restore a door. The server keeps 200 snapshots per room. Older lines keep their text but cannot be restored.
 
@@ -358,7 +364,7 @@ Other settings:
 
 | Command or key | Who | What it does |
 |---|---|---|
-| `/studio` | Admins (`dps.entityselector`) | Opens or closes the Studio panel. Tabs: Rooms, Place, Shells, Inspect, Spots, Doors, Portals, History. |
+| `/studio` | Admins (`dps.entityselector`) | Opens or closes the Studio panel. Tabs: Rooms, Place, Shells, Inspect, Spots, Doors, Portals, Voices, History. |
 | `/mapflyover` | Admins (`dps.entityselector`) | Starts the map flyover. Needs `screencapture`. |
 | `/spot [words]` | Admins | Saves your position with the nearest prop, street and area. Default key **Page Up**. |
 | `/pos` | Admins | Saves your position and shows a `vector4(...)` card for 12 seconds. Default key **F3**. |

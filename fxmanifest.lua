@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'dps-studio'
 author 'DPS Enhanced'
-description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors and history on one panel.'
-version '1.13.0'
+description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors, voices and history on one panel.'
+version '1.14.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -34,6 +34,7 @@ client_scripts {
     'client/doors.lua',
     'client/manage.lua',   -- room owners and managers, /roomowner, /roomexit (needs doors.lua)
     'client/portals.lua',  -- portals: two places joined, made one side at a time (/portal, /portals)
+    'client/voices.lua',   -- pick the ped that gets a line (needs rooms.lua)
     'client/panel.lua',
     'client/crowds.lua',
     'client/falls.lua',    -- who falls near you, for the game log
@@ -47,6 +48,7 @@ server_scripts {
     'server/shellphotos.lua', -- needs carphotos.lua
     'server/shellcheck.lua',
     'server/crowds.lua',
+    'server/voices.lua',
 }
 
 ui_page 'html/index.html'

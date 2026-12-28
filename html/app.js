@@ -9,21 +9,22 @@
   const app = $('#app'), bar = $('#bar'), list = $('#list'), q = $('#q'), hint = $('#hint'), head = $('#head'),
         chips = $('#chips'), banner = $('#banner'), modal = $('#modal'), stage = $('#stage');
 
-  const TABS = ['rooms', 'place', 'shells', 'inspect', 'spots', 'doors', 'portals', 'history'];   // DPS 2026-11-12: Portals tab
+  const TABS = ['rooms', 'place', 'shells', 'inspect', 'spots', 'doors', 'portals', 'voices', 'history'];   // DPS 2026-11-12: Portals tab
   const HINTS = {
-    rooms: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open &nbsp;<kbd>N</kbd> new room at my spot &nbsp;<kbd>1-8</kbd> tabs &nbsp;<kbd>Tab</kbd> buttons &nbsp;<kbd>Esc</kbd> close',
+    rooms: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open &nbsp;<kbd>N</kbd> new room at my spot &nbsp;<kbd>1-9</kbd> tabs &nbsp;<kbd>Tab</kbd> buttons &nbsp;<kbd>Esc</kbd> close',
     place: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> place or move &nbsp;<kbd>M</kbd> pieces in this room &nbsp;<kbd>Delete</kbd> remove · type to search',
     shells: '<kbd>↑↓</kbd> next shell &nbsp;<kbd>← →</kbd> or drag to turn &nbsp;<kbd>Page Up / Down</kbd> tilt &nbsp;wheel zoom &nbsp;<kbd>Enter</kbd> walk inside',
     inspect: 'Hold <kbd>Middle mouse</kbd> anywhere to inspect. The last 30 are kept here.',
     spots: '<kbd>Page Up</kbd> marks a spot &nbsp;<kbd>F3</kbd> captures coords &nbsp;<kbd>Enter</kbd> open · type to search',
-    doors: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open or save &nbsp;<kbd>1-8</kbd> tabs · type to search',
+    doors: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open or save &nbsp;<kbd>1-9</kbd> tabs · type to search',
     portals: 'A portal joins two places. Make one side, go to the other place, then add the other side here.',
+    voices: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> play · type to search',
     history: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open · every change can be put back',
   };
-  const PH = { rooms: 'Search rooms…', place: 'Search furniture…', shells: 'Search shells: warehouse, office, garage…', inspect: 'Search scans…', spots: 'Search spots…', doors: 'Search doors: name, job, room…', portals: 'Search portals…', history: 'Search history…' };
+  const PH = { rooms: 'Search rooms…', place: 'Search furniture…', shells: 'Search shells: warehouse, office, garage…', inspect: 'Search scans…', spots: 'Search spots…', doors: 'Search doors: name, job, room…', portals: 'Search portals…', voices: 'Search voices: older, greeting…', history: 'Search history…' };
 
-  const S = { tab: 'rooms', boot: null, rooms: [], spots: [], portals: [], hist: [], scans: [], here: null, pick: null,
-              items: [], sel: -1, open: false, chip: { place: 'all', lib: 'lighting', shells: 'all', spots: 'all' }, q: {}, shellTimer: null, shown: false, pv: null,
+  const S = { tab: 'rooms', boot: null, rooms: [], voices: { lines: [], chat: [], placed: [] }, spots: [], portals: [], hist: [], scans: [], here: null, pick: null,
+              items: [], sel: -1, open: false, chip: { place: 'all', lib: 'lighting', shells: 'all', spots: 'all', voices: 'kept' }, q: {}, shellTimer: null, shown: false, pv: null,
               src: 'decorate', lib: null, bad: new Set(), more: 0, pieces: [], thumbs: {}, hidden: {}, showHidden: false, cars: null, shellPics: null,
               shellSrc: 'shells', ipls: null, iplStyle: {}, styling: null, doors: [], pickers: null, acc: {} };
   const iplLabel = (exp) => { if (/^at:/.test(exp || '')) return 'a place in the world (' + exp.slice(3) + ')'; const e = (S.ipls || []).find((x) => x.export === exp); return e ? e.label : exp; };
@@ -109,6 +110,11 @@
 
   function itemsFor(tab) {
     switch (tab) {
+      case 'voices': {
+        const v = S.voices, c = S.chip.voices;
+        if (c === 'peds') return v.placed.map((p) => ({ ...p, pid: p.id, id: 'ped' + p.id })).filter((p) => match(`${p.text} ${p.who} ${p.name} ${p.street}`));
+        return (c === 'chat' ? v.chat : v.lines).filter((l) => match(`${l.text} ${l.who || ''} ${l.type || ''} ${l.mood || ''} ${l.topic || ''} ${l.area || ''}`));
+      }
       case 'rooms': return S.rooms.filter((r) => match(`${r.label} ${r.name} ${r.shell} ${r.lookName}`));
       case 'place': {
         const out = [];
@@ -211,6 +217,10 @@
       nm = esc(it.label);
       mt = `${ready ? 'Both sides set' : 'One side set'} · ${esc(accessSummary(it.access))}${own ? ' · owner ' + esc(own.id) : ''}${it.car ? ' · cars allowed' : ''}`;
       rt = `<span class="badge${ready ? ' on' : ''}">${ready ? 'Live' : 'Needs its other side'}</span>`;
+    } else if (tab === 'voices') {
+      thumb = `<i class="fa-solid ${it.pid ? 'fa-user' : 'fa-comment-dots'}"></i>`;
+      nm = esc(it.text || 'A line that is gone');
+      mt = esc(it.pid ? [it.name, it.street].filter(Boolean).join(' · ') : [it.who, it.type, it.mood, it.topic, it.area].filter(Boolean).join(' · ') || 'No labels yet');
     } else if (tab === 'history') {
       thumb = '<i class="fa-solid fa-clock-rotate-left"></i>';
       nm = esc(it.summary); mt = `${esc(it.at)} · ${esc(it.by_name || '')} · <code>${esc(it.room)}</code>`;
@@ -308,6 +318,13 @@
         <div class="addrow"><label class="small">Locks again after (seconds, 0 = never)<input id="door-auto" type="text" value="${esc(it.autolock || 0)}"></label><label class="small">Usable from (metres)<input id="door-dist" type="text" value="${esc(it.maxDistance || 2)}"></label></div>
         <div class="acts"><button class="pri" data-a="doorSave">Save <kbd>Enter</kbd></button><button data-a="doorGo">Go to the door</button><button class="bad" data-a="doorRemove">Remove</button></div></div>`;
     }
+    if (tab === 'voices') {
+      const play = '<button class="pri" data-a="voicePlay">Play <kbd>Enter</kbd></button>';
+      const acts = it.pid ? play + '<button data-a="spotGo">Go there</button><button class="bad" data-a="voiceUnplace">Take it off</button>'
+        : it.kept ? play + '<button data-a="voicePlace">Put it on a ped</button><button data-a="voiceLabels">Labels</button><button class="bad" data-a="voiceRemove">Remove</button>'
+        : play + '<button data-a="voiceKeep">Keep</button>';
+      return `<div class="det"><p>${esc(it.text)}</p><div class="acts">${acts}</div></div>`;
+    }
     if (tab === 'history') {
       if (/^door:/.test(it.room || '') && Number(it.has_before)) return `<div class="det"><div class="acts"><button class="pri" data-a="doorRestore">Put this door back</button></div></div>`;
       if (Number(it.has_before)) return `<div class="det"><div class="acts"><button class="pri" data-a="restore">Put the room back to before this</button></div><p>The current state is saved first, so this can be put back too.</p></div>`;
@@ -345,6 +362,7 @@
     else if (t === 'portals') { const w = S.portals.filter((p) => !p.b).length; h = `<span class="grow">${S.portals.length} portals${w ? ', ' + w + ' waiting for the other side' : ''}.</span><button class="btn pri" data-a="portalNew">New portal: one side at my spot</button>`; }
     else if (t === 'spots') h = `<span class="grow">${S.spots.length} spots, newest first.</span><button class="btn pri" data-a="markSpot">Mark my spot</button>`;
     else if (t === 'doors') h = `<span class="grow">${S.doors.length} doors in the city's lock system.</span><button class="btn pri" data-a="doorNew">New door</button>`;
+    else if (t === 'voices') h = `<span class="grow">${S.voices.err ? esc(S.voices.err) : S.voices.lines.length + ' lines kept for good, ' + S.voices.placed.length + ' on peds. Live talk goes away unless you keep it.'}</span>`;
     else if (t === 'inspect') h = `<span class="grow">Hold middle mouse and aim. Close this panel first so you can look around.</span>`;
     head.innerHTML = h;
 
@@ -368,6 +386,7 @@
         c = srcs + [['all', 'All']].concat(uses.map((u) => [u, u])).map(([k, l]) => `<button class="chip${S.chip.shells === k ? ' on' : ''}" data-c="${esc(k)}">${esc(l)}</button>`).join('');
       } else c = srcs;
     } else if (t === 'spots') c = [['all', 'All'], ['spot', 'Spots'], ['pos', 'F3 coords'], ['scan', 'Tags']].map(([k, l]) => `<button class="chip${S.chip.spots === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+    else if (t === 'voices') c = [['kept', 'Kept'], ['chat', 'Live talk'], ['peds', 'On peds']].map(([k, l]) => `<button class="chip${S.chip.voices === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
     chips.innerHTML = c; chips.hidden = !c;
   }
 
@@ -391,7 +410,7 @@
       select(i, keepSel ? wasOpen : t === 'rooms' && S.items.length === 1, true);
     }
   }
-  function keyOf(it) { if (!it) return null; return it.name || it.object || it.model || it.id; }
+  function keyOf(it) { if (!it) return null; if (S.tab === 'voices') return it.id; return it.name || it.object || it.model || it.id; }
 
   function emptyMsg(t) {
     if (q.value) return `<b>No match for “${esc(q.value)}”.</b>`;
@@ -399,6 +418,7 @@
     if (t === 'inspect') return '<b>Nothing inspected yet.</b><span>Close the panel, hold middle mouse and aim at a prop, car or person.</span>';
     if (t === 'portals') return '<b>No portals yet.</b><span>Stand where one side should be, then press New portal.</span>';
     if (t === 'spots') return '<b>No spots yet.</b><span>Press Page Up anywhere to mark one.</span>';
+    if (t === 'voices') return S.voices.err ? `<b>${esc(S.voices.err)}</b>` : S.chip.voices === 'chat' ? '<b>No live talk yet.</b>' : S.chip.voices === 'peds' ? '<b>No ped has a line yet.</b><span>Open a kept line, then press Put it on a ped.</span>' : '<b>No lines yet.</b><span>A line comes here the first time someone says it.</span>';
     if (t === 'history') return '<b>No changes yet.</b>';
     return 'Nothing to show.';
   }
@@ -440,6 +460,7 @@
     if (t === 'doors') return Promise.all([loadPickers(), post('doorsList')]).then(([, r]) => { S.doors = Array.isArray(r) ? r : []; if (S.tab === t) render(true); });
     if (t === 'portals') return post('portalList').then((r) => { S.portals = Array.isArray(r) ? r : []; if (S.tab === t) render(true); });
     if (t === 'spots') return post('spots').then((r) => { S.spots = Array.isArray(r) ? r : []; if (S.tab === t) render(true); });
+    if (t === 'voices') return post('voices').then((r) => { const a = (v) => Array.isArray(v) ? v : []; S.voices = { lines: a(r && r.lines), chat: a(r && r.chat), placed: a(r && r.placed), err: r && r.err }; if (S.tab === t) render(true); });
     if (t === 'history') return post('history').then((r) => { S.hist = Array.isArray(r) ? r : []; if (S.tab === t) render(true); });
     if (t === 'inspect') return post('scans').then((r) => { S.scans = Array.isArray(r) ? r : []; if (S.tab === t) render(true); });
     render(true);
@@ -1038,6 +1059,25 @@
       case 'copyName': if (it) copy(it.object || it.model || it.name); return;
       case 'copyHash': if (it && it.hash) copy(String(it.hash)); return;
       case 'copyV3': case 'copyV4': copy(el.dataset.v); return;
+      /* ---- voices: the library of dps-voice ---- */
+      case 'voicePlay': if (it) post('voicePlay', { id: it.pid ? it.line : it.id }).then((r) => result(r)); return;
+      case 'voiceKeep': if (it) post('voiceKeep', { id: it.id }).then((r) => { if (result(r, 'Kept for good')) load('voices'); }); return;
+      case 'voicePlace': if (it) post('voicePlace', { id: it.id }); return;
+      case 'voiceUnplace': if (it) post('voiceUnplace', { id: it.pid }).then((r) => { if (result(r, 'Taken off')) load('voices'); }); return;
+      case 'voiceLabels': {
+        if (!it) return;
+        const keys = ['who', 'type', 'mood', 'topic', 'area'];
+        const names = { who: 'Who said it', type: 'Type of voice', mood: 'Mood', topic: 'Topic', area: 'Area' };
+        const eg = { who: 'Sal Fontana', type: 'older New York man', mood: 'friendly', topic: 'greeting', area: 'Little Italy' };
+        const v = await ask('Labels', 'Search and scripts find the line by these.', keys.map((k) => ({ label: names[k], value: it[k], ph: eg[k], required: false })), 'Save');
+        if (!v) return;
+        const labels = {}; keys.forEach((k, i) => { labels[k] = v[i]; });
+        post('voiceLabels', { id: it.id, labels }).then((r) => { if (result(r, 'Labels saved')) load('voices'); }); return;
+      }
+      case 'voiceRemove': {
+        if (!it || !await confirmBox('Remove this line', 'It is gone for good, and comes off every ped that has it. If someone says it again, it is paid for again.', 'Remove')) return;
+        post('voiceRemove', { id: it.id }).then((r) => { if (result(r, 'Removed')) load('voices'); }); return;
+      }
       case 'spotGo': if (it) post('spotGo', { x: it.x, y: it.y, z: it.z, h: it.h }); return;
       /* ---- portals (DPS 2026-11-12): buttons, not commands ---- */
       case 'portalNew': {
@@ -1131,6 +1171,7 @@
     if (t === 'spots') { const it = S.items[S.sel]; if (it) copy(`vector4(${f2(it.x)}, ${f2(it.y)}, ${f2(it.z)}, ${Number(it.h || 0).toFixed(1)})`); return; }
     if (t === 'history') return select(S.sel, true);
     if (t === 'inspect') return act('copyName');
+    if (t === 'voices') return act('voicePlay');
     if (t === 'doors') return S.open ? act('doorSave') : select(S.sel, true);
   }
 
@@ -1158,7 +1199,7 @@
     if (e.key === 'Enter') { e.preventDefault(); if (qt) { clearTimeout(qt); qt = null; render(false); } if (S.tab === 'rooms' && !S.open) select(S.sel, true); else primary(); return; }
     if (e.key === 'Tab') return;   // Tab walks through the buttons as normal
     if (typing) return;
-    if (/^[1-8]$/.test(e.key)) { e.preventDefault(); setTab(TABS[Number(e.key) - 1]); return; }
+    if (/^[1-9]$/.test(e.key)) { e.preventDefault(); setTab(TABS[Number(e.key) - 1]); return; }
     const k = e.key.toLowerCase();
     if (S.tab === 'shells') {
       if (k === 'arrowleft') { e.preventDefault(); return post('cam', { turn: -8 }); }
