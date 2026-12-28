@@ -59,6 +59,15 @@ local function drawLamps()
     for _, l in ipairs(lamps) do DrawLightWithRange(l.x, l.y, l.z, 255, 255, 255, l.range, l.power) end
 end
 
+-- The weather script puts the clock back to the world's time every second or two, and a shell flashes
+-- each time. It has a pause for this, for this player's game only.
+local WEATHER <const> = 'night_natural_disasters'
+local function pauseSync(pause)
+    if GetResourceState(WEATHER) ~= 'started' then return end
+    local ok, why = pcall(function() exports[WEATHER]:PauseSynchronization(pause) end)
+    if not ok then print(('[dps-studio] photo: %s was not paused: %s'):format(WEATHER, tostring(why))) end
+end
+
 local function restore()
     RenderScriptCams(false, false, 0, true, true)
     if cam then DestroyCam(cam, false); cam = nil end
@@ -67,6 +76,8 @@ local function restore()
     NetworkClearClockTimeOverride()
     ClearWeatherTypePersist()
     SetRainLevel(-1.0)   -- rain follows the weather again
+    pauseSync(false)
+    print(('[dps-studio] photo stage closed: held %02d:00, the clock slipped %d times'):format(hour, slips))
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
 end
 
@@ -96,6 +107,7 @@ function Stage.Open(sealed)
     near = GetCamNearClip(cam)
     SetCamActive(cam, true)
     RenderScriptCams(true, false, 0, true, true)
+    pauseSync(true)
     CreateThread(function()
         while on do
             HideHudAndRadarThisFrame()
