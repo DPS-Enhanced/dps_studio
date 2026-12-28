@@ -195,7 +195,7 @@ feature and nothing else.
 
 - **28 December 2026, 1.16.2.** Interior photos: the camera tells the game which room it is in, so a room is never half
   drawn. It finds the floor in tall rooms and rooms with levels, lights a dark room with bright windows, leaves out views
-  from outside, and the screen stays black between pictures. It picks the angles with
+  from outside, the screen stays black between pictures, and it waits until the picture stops getting sharper. It picks the angles with
   depth and furniture, never with something right in front of the camera, and no longer waits on a floor that is not there. Not seen in game yet.
 - **28 December 2026, 1.16.1.** Interior photos wait until the room is loaded and sharp, and the camera stays inside
   the room. A room or a street that will not load is skipped, not photographed empty. Needs `dps_housing` 2.27.0. Not seen in game yet.

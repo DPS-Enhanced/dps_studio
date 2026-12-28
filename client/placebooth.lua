@@ -100,6 +100,16 @@ local function take(name, view)
     Wait(900)
     local data, seen = Stage.View(name)
     if not data or not seen then return data end
+    -- Surfaces load soft and sharpen up. Look again until two looks in a row are no sharper than the best one.
+    local best, still, looks = seen.detail or 0, 0, 1
+    while still < 2 and looks < 12 do
+        Wait(400)
+        local d, s = Stage.View(name)
+        if not d or not s then break end
+        data, seen, looks = d, s, looks + 1
+        still = (s.detail or 0) > best * 1.015 and 0 or still + 1
+        best = math.max(best, s.detail or 0)
+    end
     local mid = view.pos + dirOf(view.h) * math.min(view.ahead or 6.0, 12.0) * 0.5
     local function tooDark(s) return s.mean < DARK or (s.dark or 0) > DARK_SHARE end
     local first = seen.blown
@@ -113,7 +123,7 @@ local function take(name, view)
         if not tooDark(seen) then break end
     end
     Stage.Lamps(nil)
-    print(('[dps-studio] picture %s: brightness %d, black %d%%, burnt out %d%%, contrast %d'):format(name, math.floor(seen.mean), math.floor((seen.dark or 0) * 100), math.floor(seen.blown * 100), math.floor(seen.spread)))
+    print(('[dps-studio] picture %s: sharpness %.2f after %d looks, brightness %d, black %d%%, burnt out %d%%, contrast %d'):format(name, best, looks, math.floor(seen.mean), math.floor((seen.dark or 0) * 100), math.floor(seen.blown * 100), math.floor(seen.spread)))
     if seen.spread < 3 then return nil end   -- one flat colour: nothing in view
     return data
 end
