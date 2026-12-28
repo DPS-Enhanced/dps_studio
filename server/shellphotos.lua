@@ -115,3 +115,36 @@ lib.callback.register('dps-studio:shellDone', function(src, model, n, top)
     put(model, 'ok', photos[model].v, n, top == true)
     return true
 end)
+
+-- The weather script is off for everybody while somebody takes shell pictures, and back on when the
+-- last of them is done, leaves the server, or this script stops.
+local WEATHER <const> = 'night_natural_disasters'
+local holders = {}
+local stoppedHere = false     -- it may be off in the config: then it stays off
+
+local function weatherBack(src)
+    if not holders[src] then return end
+    holders[src] = nil
+    if next(holders) or not stoppedHere then return end
+    stoppedHere = false
+    lib.print.info(('shell photos: %s is back on: %s'):format(WEATHER, tostring(StartResource(WEATHER))))
+end
+
+lib.callback.register('dps-studio:weatherOff', function(src, off)
+    if not allowed(src) then return false end
+    if not off then weatherBack(src) return true end
+    if not next(holders) and GetResourceState(WEATHER) == 'started' then
+        local done = StopResource(WEATHER)
+        lib.print.info(('shell photos: %s is off: %s'):format(WEATHER, tostring(done)))
+        if not done then return false end
+        stoppedHere = true
+    end
+    holders[src] = true
+    return true
+end)
+
+AddEventHandler('playerDropped', function() weatherBack(source) end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource == GetCurrentResourceName() and stoppedHere then StartResource(WEATHER) end
+end)
