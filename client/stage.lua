@@ -18,6 +18,7 @@ StudioC.Stage = Stage
 local on, stopAsked = false, false
 local cam, back, backH, wasGod, sheet, lamps, fov, near
 local cutWait, lookWait
+local cover, inRoom = false, nil   -- the screen black while a place loads; the room the camera is in: { interior, room key }
 local hour, slips, slipHour = 12, 0, 0   -- the hour the stage holds (nil: none), how often the game was on another one, and which
 
 RegisterNUICallback('stageLookDone', function(d, cb)
@@ -120,7 +121,7 @@ function Stage.Stopped() return stopAsked end
 ---weather script and holds midnight too: the midday sun shines through the walls even with that seal on.
 function Stage.Open(sealed, photos)
     if on then return false end
-    on, stopAsked, sheet, lamps = true, false, nil, nil
+    on, stopAsked, sheet, lamps, cover, inRoom = true, false, nil, nil, false, nil
     if photos and not stopWeather() then
         on = false
         startWeather()
@@ -155,6 +156,8 @@ function Stage.Open(sealed, photos)
             if hour then NetworkOverrideClockTime(hour, 0, 0) end
             SetWeatherTypeNowPersist(sealed and 'CLEAR' or 'EXTRASUNNY')
             SetRainLevel(0.0)
+            if inRoom then ForceRoomForGameViewport(inRoom[1], inRoom[2]) end
+            if cover then DrawRect(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 255) end
             drawSheet()
             drawLamps()
             for _, c in ipairs({ 177, 194, 199, 200, 322 }) do DisableControlAction(0, c, true) end   -- Esc never opens the pause menu
@@ -251,6 +254,13 @@ function Stage.Look(pos, heading, pitch, angle, skip)
     SetCamFov(cam, angle)
     SetCamNearClip(cam, skip or near)
 end
+
+---Black screen while a place loads. Off again before a picture.
+function Stage.Cover(want) cover = want == true end
+
+---Tells the game which room the camera is in: a camera that jumps into a room draws the world outside, or
+---half the room, until it knows. No arguments: outside.
+function Stage.Room(interior, key) inRoom = interior and key and { interior, key } or nil end
 
 ---The lamps for the next picture: { x, y, z, range, power }, or nil for none.
 function Stage.Lamps(list) lamps = list end

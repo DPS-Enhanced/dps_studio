@@ -616,14 +616,21 @@
         const mid = (c0) => { const v = []; for (let x = 0; x < 160; x += 2) v.push(px[(3 * 160 + x) * 4 + c0], px[(86 * 160 + x) * 4 + c0]); v.sort((a, b) => a - b); return v[v.length >> 1]; };
         edge = [mid(0), mid(1), mid(2)];
       }
-      let sum = 0, sq = 0, blown = 0, n = 0;
+      let sum = 0, sq = 0, blown = 0, dark = 0, n = 0;
       for (let o = 0; o < px.length; o += 4) {
         if (edge && Math.abs(px[o] - edge[0]) + Math.abs(px[o + 1] - edge[1]) + Math.abs(px[o + 2] - edge[2]) < 36) continue;
-        const l = px[o] * 0.299 + px[o + 1] * 0.587 + px[o + 2] * 0.114; n++; sum += l; sq += l * l; if (l > 240) blown++;
+        const l = px[o] * 0.299 + px[o + 1] * 0.587 + px[o + 2] * 0.114; n++; sum += l; sq += l * l; if (l > 240) blown++; if (l < 28) dark++;
       }
-      if (n < 140) { post('stageLookDone', { model, mean: 0, spread: 0, blown: 0 }); return; }
+      if (n < 140) { post('stageLookDone', { model, mean: 0, spread: 0, blown: 0, dark: 1 }); return; }
       const mean = sum / n;
-      post('stageLookDone', { model, mean, spread: Math.sqrt(Math.max(0, sq / n - mean * mean)), blown: blown / n });
+      // How sharp it is: the difference between neighbours, on a bigger copy. It climbs while surfaces are still loading.
+      const b = document.createElement('canvas'); b.width = 960; b.height = 540;
+      const bg = b.getContext('2d', { willReadFrequently: true }); bg.drawImage(img, 0, 0, 960, 540);
+      const bp = bg.getImageData(0, 0, 960, 540).data;
+      let detail = 0;
+      for (let o = 0; o < bp.length - 4; o += 4) detail += Math.abs(bp[o + 1] - bp[o + 5]);
+      detail /= 960 * 540;
+      post('stageLookDone', { model, detail, mean, spread: Math.sqrt(Math.max(0, sq / n - mean * mean)), blown: blown / n, dark: dark / n });
     };
     img.onerror = () => post('stageLookDone', { model });
     img.src = dataUri;

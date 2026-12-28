@@ -1,6 +1,6 @@
 -- CLIENT (admin). The place booth: pictures of the game's own closed rooms from inside, and of the
 -- street door of every place from outside. Both lists come from dps_housing. A room is switched on, the
--- camera goes to its biggest areas and looks down the longest open line. By day, in the room's own light.
+-- camera goes to its biggest areas and takes the views with the most to see. By day, in the room's own light.
 -- The server files them with the shell pictures (server/shellphotos.lua). Backspace stops; the next run
 -- carries on.
 
@@ -9,6 +9,7 @@ StudioC = StudioC or {}
 local MAX_VIEWS <const> = 4
 local FOV <const> = 65.0
 local DARK <const> = 45        -- a picture darker than this (0 to 255) gets lamps
+local DARK_SHARE <const> = 0.35   -- and one with more than this much of it black: a bright window hides a dark room
 local LAMP_TRIES <const> = { 0.5, 1.5, 4.0 }
 local OUT <const> = 14.0       -- how far the camera stands from a street door, in metres
 
@@ -38,31 +39,54 @@ local function eyeNear(c, reach, high, id)
     for r = 0.0, math.min(reach, 6.0), 1.5 do
         for h = 0, r == 0.0 and 0 or 315, 45 do
             local p = c + dirOf(h) * r
-            local floor = ray(p + vec3(0.0, 0.0, 1.5), p - vec3(0.0, 0.0, 2.0))
-            if floor then
-                local eye = vec3(p.x, p.y, floor.z + math.min(1.7, math.max(1.0, high - 0.4)))
-                if GetInteriorAtCoords(eye.x, eye.y, eye.z) == id and roomy(eye) then return eye end
+            -- the size of a room is its box: the floor can be well over the bottom of it, and there can be more than one
+            for up = 1.5, math.max(1.5, high - 0.3), 2.0 do
+                local floor = ray(p + vec3(0.0, 0.0, up), p + vec3(0.0, 0.0, up - 3.5))
+                if floor then
+                    local roof = ray(floor + vec3(0.0, 0.0, 0.2), floor + vec3(0.0, 0.0, 2.2))
+                    local eye = floor + vec3(0.0, 0.0, roof and math.max(1.0, roof.z - floor.z - 0.4) or 1.7)
+                    if GetInteriorAtCoords(eye.x, eye.y, eye.z) == id and roomy(eye) then return eye end
+                end
             end
         end
     end
 end
 
----The best view from round `eye` that is not one of `views` again: back to the wall, looking down the longest line.
+---How good a picture from `pos` towards `h` would be: depth and furniture count for it, something right in
+---front of the camera and nothing at all to see count against it. Looks along 15 lines over the whole picture.
+local function rate(pos, h)
+    local sum, near, void, things = 0.0, 0, 0, 0
+    for _, tilt in ipairs({ -22.0, -7.0, 8.0 }) do
+        local p = math.rad(tilt)
+        for side = -28, 28, 14 do
+            local hit = ray(pos, pos + (dirOf(h + side) * math.cos(p) + vec3(0.0, 0.0, math.sin(p))) * 30.0)
+            local d = hit and #(hit - pos) or 30.0
+            if not hit then void = void + 1 end
+            if d < 1.5 then near = near + 1 end
+            if tilt < 0.0 and d >= 1.8 and pos.z - 1.7 + 0.25 < pos.z + math.sin(p) * d and d < 12.0 then things = things + 1 end
+            sum = sum + math.min(d, 12.0)
+        end
+    end
+    return sum / 15 + things * 0.5 - near * 2.0 - void * 1.5
+end
+
+---The best view from round `eye` that is not one of `views` again, with its back to the wall.
 local function bestView(eye, views, id)
     local far = {}
-    for h = 0, 345, 15 do far[h] = open(eye, h, 25.0) end
-    local best, score
+    for h = 0, 345, 15 do far[h] = open(eye, h, 9.0) end
+    local best
     for h = 0, 345, 15 do
         local back = math.min(far[(h + 180) % 360] - 0.6, 8.0)
-        local s = math.max(back, 0.0) + (far[h] * 2 + far[(h + 15) % 360] + far[(h + 345) % 360]) / 4
-        if not score or s > score then
-            local pos = back > 0 and eye - dirOf(h) * back or eye
-            local new = GetInteriorAtCoords(pos.x, pos.y, pos.z) == id
-            for _, v in ipairs(views) do
-                if #(v.pos - pos) < 6.0 and turned(v.h, h) < 80.0 then new = false break end
-            end
-            if new and roomy(pos) then best, score = { pos = pos, h = h + 0.0, ahead = far[h] }, s end
+        local pos = back > 0 and eye - dirOf(h) * back or eye
+        local new = GetInteriorAtCoords(pos.x, pos.y, pos.z) == id
+        for _, v in ipairs(views) do
+            if #(v.pos - pos) < 6.0 and turned(v.h, h) < 80.0 then new = false break end
         end
+        if new and roomy(pos) then
+            local s = rate(pos, h)
+            if not best or s > best.score then best = { pos = pos, h = h + 0.0, ahead = open(pos, h, 25.0), score = s } end
+        end
+        if h % 60 == 0 then Wait(0) end
     end
     return best
 end
@@ -72,20 +96,34 @@ local function take(name, view)
     local Stage = StudioC.Stage
     Stage.Lamps(nil)
     Stage.Look(view.pos, view.h, view.pitch or -6.0, view.fov or FOV)
+    Stage.Cover(false)
     Wait(900)
     local data, seen = Stage.View(name)
     if not data or not seen then return data end
+    -- Surfaces load soft and sharpen up. Look again until two looks in a row are no sharper than the best one.
+    local best, still, looks = seen.detail or 0, 0, 1
+    while still < 2 and looks < 12 do
+        Wait(400)
+        local d, s = Stage.View(name)
+        if not d or not s then break end
+        data, seen, looks = d, s, looks + 1
+        still = (s.detail or 0) > best * 1.015 and 0 or still + 1
+        best = math.max(best, s.detail or 0)
+    end
     local mid = view.pos + dirOf(view.h) * math.min(view.ahead or 6.0, 12.0) * 0.5
-    for _, power in ipairs(seen.mean < DARK and LAMP_TRIES or {}) do
+    local function tooDark(s) return s.mean < DARK or (s.dark or 0) > DARK_SHARE end
+    local first = seen.blown
+    for _, power in ipairs(tooDark(seen) and LAMP_TRIES or {}) do
         Stage.Lamps({ { x = view.pos.x, y = view.pos.y, z = view.pos.z + 0.4, range = 14.0, power = power },
             { x = mid.x, y = mid.y, z = mid.z + 0.8, range = 18.0, power = power } })
         Wait(500)
         local lit, now = Stage.View(name)
-        if not lit or not now or now.blown > 0.08 then break end
+        if not lit or not now or now.blown > first + 0.08 then break end
         data, seen = lit, now
-        if seen.mean >= DARK then break end
+        if not tooDark(seen) then break end
     end
     Stage.Lamps(nil)
+    print(('[dps-studio] picture %s: sharpness %.2f after %d looks, brightness %d, black %d%%, burnt out %d%%, contrast %d'):format(name, best, looks, math.floor(seen.mean), math.floor((seen.dark or 0) * 100), math.floor(seen.blown * 100), math.floor(seen.spread)))
     if seen.spread < 3 then return nil end   -- one flat colour: nothing in view
     return data
 end
@@ -101,6 +139,17 @@ local function goTo(at)
     RequestCollisionAtCoord(at.x, at.y, at.z)
 end
 
+---Puts the admin where the camera will be and waits until the game says which room that is. Nil when it is outside.
+local function roomAt(pos, id)
+    goTo(pos)
+    local t = GetGameTimer() + 2000
+    repeat
+        Wait(50)
+        local key = GetRoomKeyFromEntity(cache.ped)
+        if GetInteriorFromEntity(cache.ped) == id and key ~= 0 and key ~= `limbo` then return key end
+    until GetGameTimer() > t
+end
+
 ---@return string? why nil when the room has its pictures
 local function photoRoom(room)
     local at = vec3(room.x, room.y, room.z)
@@ -114,11 +163,13 @@ local function photoRoom(room)
         goTo(c + vec3(0.0, 0.0, 1.0))
         exports.dps_housing:RoomSettle(c.x, c.y, c.z)
         local eye
-        local t = GetGameTimer() + 6000
+        local t = GetGameTimer() + 2000   -- the room is loaded: a floor that is not there now is not coming
         repeat
-            Wait(250)
+            Wait(100)
             eye = eyeNear(c, s[4], s[5], id)
         until eye or GetGameTimer() > t
+        if not eye then print(('[dps-studio] place %s: no floor in the area at %.1f, %.1f, %.1f, admin in %s, ground loaded %s'):format(room.name, c.x, c.y, c.z,
+            GetInteriorFromEntity(cache.ped), HasCollisionLoadedAroundEntity(cache.ped))) end
         local v = eye and bestView(eye, views, id)
         if v then views[#views + 1] = v end
         if v and #spots < 3 and #views < MAX_VIEWS then
@@ -127,16 +178,23 @@ local function photoRoom(room)
         end
     end
     if #views == 0 then return 'nofloor' end
+    table.sort(views, function(a, b) return a.score > b.score end)   -- the best one is the picture people see first
+    while #views > 1 and views[#views].score < views[1].score * 0.5 do views[#views] = nil end
     local done = 0
     for i, v in ipairs(views) do
-        goTo(v.pos)
+        StudioC.Stage.Cover(true)
+        local key = roomAt(v.pos, id)
+        StudioC.Stage.Room(key and id, key)
         StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
         local ready = exports.dps_housing:RoomSettle(v.pos.x, v.pos.y, v.pos.z)
         if i == 1 then
             if not ready then return 'notready' end
             Wait(2500)   -- the furniture and the walls sharpen up
         end
-        local data = take(room.name, v)
+        print(('[dps-studio] place %s: view %d of %d, score %.1f, room %s, admin in %s, camera spot in %s, ready %s, loaded %s'):format(room.name, i, #views, v.score,
+            id, GetInteriorFromEntity(cache.ped), GetInteriorAtCoords(v.pos.x, v.pos.y, v.pos.z), IsInteriorReady(id), ready))
+        if not key then print(('[dps-studio] place %s: view %d of %d, the game never put it in the room'):format(room.name, i, #views)) end
+        local data = (key or i == #views and done == 0) and take(room.name, v)
         if data and save(room.name, done + 1, data) then done = done + 1 end
     end
     if done == 0 then return 'empty' end
@@ -191,6 +249,7 @@ local function photoFront(front)
         local up = away * 0.18
         local roof = ray(pos, pos + vec3(0.0, 0.0, up + 0.3))
         if not roof then pos = pos + vec3(0.0, 0.0, up) else up = 0.0 end
+        if ray(pos, base) then return nil end   -- something stands between the camera and the door
         return { pos = pos, h = (h + turn + 180.0) % 360.0, pitch = math.deg(math.atan(0.6 - up, away)), fov = 60.0, ahead = away, away = away }
     end
     local views = { viewFrom(0.0) }
@@ -239,6 +298,8 @@ function StudioC.PlaceBooth(list)
         if Stage.Stopped() then break end
         Stage.Progress(p.room and 'Interior photos' or 'Street door photos', i, total, i > 3 and (GetGameTimer() - started) / (i - 1) or nil)
         print(('[dps-studio] place %s: loading for its pictures'):format(p.name))
+        Stage.Room()
+        Stage.Cover(true)
         lib.callback.await('dps-studio:shellStart', false, p.name)   -- crash skip: the server knows which one is up
         local ok, why = pcall(p.room and photoRoom or photoFront, p)
         if not ok then print(('[dps-studio] place %s: %s'):format(p.name, tostring(why))) why = 'failed' end
