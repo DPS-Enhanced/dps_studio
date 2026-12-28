@@ -91,6 +91,7 @@ local function bestView(eye, views, id)
 end
 
 ---One picture in the light that is there, brightened when it came out dark. Nil for a blank wall.
+---@return string? data, boolean? weak true when it is mostly black and soft: another view may be better
 local function take(name, view)
     local Stage = StudioC.Stage
     Stage.Lamps(nil)
@@ -119,7 +120,8 @@ local function take(name, view)
         print(('[dps-studio] picture %s: a blank wall, thrown away'):format(name))
         return nil
     end
-    return seen.mean < DARK and Stage.Lift(name, data, seen.mean) or data
+    local weak = (seen.dark or 0) > 0.5 and (seen.detail or 0) < 1.8
+    return seen.mean < DARK and Stage.Lift(name, data, seen.mean) or data, weak
 end
 
 local function save(name, key, data)
@@ -142,6 +144,13 @@ local function roomAt(pos, id)
         local key = GetRoomKeyFromEntity(cache.ped)
         if GetInteriorFromEntity(cache.ped) == id and key ~= 0 and key ~= `limbo` then return key end
     until GetGameTimer() > t
+    -- the game did not notice: tell it which part of the room this is
+    local key = exports.dps_housing:RoomKeyAt(id, pos.x, pos.y, pos.z)
+    if not key then return nil end
+    ForceRoomForEntity(cache.ped, id, key)
+    Wait(100)
+    print(('[dps-studio] room %s: told the game it is in part %s, admin now in %s'):format(id, key, GetInteriorFromEntity(cache.ped)))
+    return key
 end
 
 ---Eye height over a floor dps_housing measured, once that floor is there; or nil.
@@ -155,11 +164,25 @@ local function eyeOver(f, id, ms)
     until GetGameTimer() > t
 end
 
+---Waits until the street round a spot is loaded.
+local function streetReady(at)
+    local t = GetGameTimer() + 10000
+    NewLoadSceneStartSphere(at.x, at.y, at.z, 80.0, 0)
+    local loaded
+    repeat
+        Wait(100)
+        loaded = IsNewLoadSceneLoaded()
+    until loaded or GetGameTimer() > t
+    NewLoadSceneStop()
+    return loaded
+end
+
 ---@return string? why nil when the room has its pictures
 local function photoRoom(room)
     local at = vec3(room.x, room.y, room.z)
     if not exports.dps_housing:RoomOn(room.label) then return 'failed' end
     local id = exports.dps_housing:RoomId()
+    local ours = id == 0   -- a room of one of our own maps: always on, so the game is asked for its number
     local floors, spots = {}, #room.spots > 0 and room.spots or { { 0.0, 0.0, -1.0, 6.0, 4.0 } }
     for i, f in ipairs(room.floors or {}) do floors[i] = at + vec3(f[1] + 0.0, f[2] + 0.0, f[3] + 0.0) end
     local settledAt
@@ -167,10 +190,20 @@ local function photoRoom(room)
     local function settle(p)
         if settledAt and #(settledAt - p) < 25.0 then return true end
         settledAt = p
+        if ours then return streetReady(p) end
         return exports.dps_housing:RoomSettle(p.x, p.y, p.z) or exports.dps_housing:RoomSettle(p.x, p.y, p.z)
     end
     local first = floors[1] or at + vec3(spots[1][1] + 0.0, spots[1][2] + 0.0, spots[1][3] + 1.0)
     goTo(first + vec3(0.0, 0.0, 1.0))
+    if ours then
+        local t = GetGameTimer() + 10000
+        repeat
+            RequestCollisionAtCoord(at.x, at.y, at.z)
+            Wait(100)
+            id = GetInteriorAtCoords(at.x, at.y, at.z)
+        until id ~= 0 and IsInteriorReady(id) and HasCollisionLoadedAroundEntity(cache.ped) or GetGameTimer() > t
+        if id == 0 then return 'notready' end
+    end
     if not settle(first) then return 'notready' end
 
     -- Views from the measured floors and the biggest areas; the best of them are taken.
@@ -189,8 +222,12 @@ local function photoRoom(room)
     if #views == 0 then print(('[dps-studio] place %s: no floor, %d measured, %d areas, admin in %s, ground loaded %s'):format(room.name, #floors, #spots,
         GetInteriorFromEntity(cache.ped), HasCollisionLoadedAroundEntity(cache.ped))) end
     if #views == 0 then return 'nofloor' end
+    -- The first floor is the one people walk in on: a view from up in the beams only when there is no other.
+    for _, v in ipairs(views) do
+        if floors[1] and v.pos.z - floors[1].z > 5.0 then v.score = v.score - 5.0 end
+    end
     table.sort(views, function(a, b) return a.score > b.score end)   -- the best one is the picture people see first
-    local done = 0
+    local done, spare = 0, nil
     for i, v in ipairs(views) do
         if done >= MAX_VIEWS or done > 0 and v.score < views[1].score * 0.5 then break end
         StudioC.Stage.Cover(true)
@@ -201,24 +238,17 @@ local function photoRoom(room)
         print(('[dps-studio] place %s: view %d of %d, score %.1f, room %s, admin in %s, camera spot in %s, ready %s, loaded %s'):format(room.name, i, #views, v.score,
             id, GetInteriorFromEntity(cache.ped), GetInteriorAtCoords(v.pos.x, v.pos.y, v.pos.z), IsInteriorReady(id), ready))
         if not key then print(('[dps-studio] place %s: view %d of %d, the game never put it in the room'):format(room.name, i, #views)) end
-        local data = (key or i == #views and done == 0) and take(room.name, v) or nil
+        local data, weak
+        if key then data, weak = take(room.name, v) end
+        if weak then
+            print(('[dps-studio] place %s: view %d of %d is mostly black, looking for a better one'):format(room.name, i, #views))
+            data, spare = nil, spare or data
+        end
         if data and save(room.name, done + 1, data) then done = done + 1 end
     end
+    if done == 0 and spare and save(room.name, 1, spare) then done = 1 end
     if done == 0 then return 'empty' end
     lib.callback.await('dps-studio:shellDone', false, room.name, done, false)
-end
-
----Waits until the street round a spot is loaded.
-local function streetReady(at)
-    local t = GetGameTimer() + 10000
-    NewLoadSceneStartSphere(at.x, at.y, at.z, 80.0, 0)
-    local loaded
-    repeat
-        Wait(100)
-        loaded = IsNewLoadSceneLoaded()
-    until loaded or GetGameTimer() > t
-    NewLoadSceneStop()
-    return loaded
 end
 
 ---@return string? why

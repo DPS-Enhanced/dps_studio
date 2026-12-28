@@ -193,6 +193,9 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.17.2.** Interior photos: rooms of our own maps work (the Little Italy loft). A room the game does
+  not notice is named to it, and is never photographed from outside. A mostly black view is passed over for a better one,
+  and the ground floor comes before the beams. Needs `dps_housing` 2.28.2. Not seen in game yet.
 - **28 December 2026, 1.17.1.** One way to hold the admin's body and one way to let go (`client/body.lua`), for every screen
   that moves them. A limp or falling body stands up before it is frozen, and lands on measured ground. The game log
   says how the body was at each step. Not seen in game yet.
