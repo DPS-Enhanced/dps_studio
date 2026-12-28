@@ -139,6 +139,7 @@ function Stage.Open(sealed, photos)
     local ped = cache.ped
     back, backH = GetEntityCoords(ped), GetEntityHeading(ped)
     wasGod = GetPlayerInvincible(cache.playerId) or not GetEntityCanBeDamaged(ped)
+    StudioC.Hold('the photo stage')
     SetEntityInvincible(ped, true)
     FreezeEntityPosition(ped, true)
     SetEntityVisible(ped, false, false)
@@ -301,6 +302,7 @@ end
 ---Lets the admin walk about in what stands on the stage, or puts them away again.
 function Stage.Walk(walk)
     local ped = cache.ped
+    if not walk then StudioC.Hold('the end of a walk') end
     SetEntityCollision(ped, walk, walk)
     FreezeEntityPosition(ped, not walk)
     SetEntityVisible(ped, walk, false)
@@ -314,14 +316,7 @@ function Stage.Close()
     SendNUIMessage({ action = 'keys' })
     restore()
     local ped = cache.ped
-    SetEntityCollision(ped, true, true)
-    RequestCollisionAtCoord(back.x, back.y, back.z)
-    SetEntityCoords(ped, back.x, back.y, back.z, false, false, false, false)
-    SetEntityHeading(ped, backH)
-    SetEntityVisible(ped, true, false)
-    local t = GetGameTimer() + 4000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
-    FreezeEntityPosition(ped, false)
+    StudioC.LetGo(back, backH, 'the photo stage')
     if not wasGod then SetEntityInvincible(ped, false) end
     StudioC.SetBusy(false)
 end

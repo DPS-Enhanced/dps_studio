@@ -193,6 +193,9 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.17.1.** One way to hold the admin's body and one way to let go (`client/body.lua`), for every screen
+  that moves them. A limp or falling body stands up before it is frozen, and lands on measured ground. The game log
+  says how the body was at each step. Not seen in game yet.
 - **28 December 2026, 1.17.0.** Interior photos are quicker: the best two views of a room, taken as soon as they are
   sharp, from the floors `dps_housing` measured. A dark picture is brightened after it is taken, a blank wall is thrown
   away. Not seen in game yet.

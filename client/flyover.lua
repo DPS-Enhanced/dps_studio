@@ -26,6 +26,7 @@ RegisterNetEvent('dps-studio:flyover', function(targets)
     local back, backH = GetEntityCoords(ped), GetEntityHeading(ped)
     backSpot = back
     local wasGod = GetPlayerInvincible(cache.playerId) or not GetEntityCanBeDamaged(ped)
+    StudioC.Hold('the map flyover')
     SetEntityInvincible(ped, true)
     FreezeEntityPosition(ped, true)
     SetEntityVisible(ped, false, false)
@@ -80,14 +81,7 @@ RegisterNetEvent('dps-studio:flyover', function(targets)
     DisplayRadar(true)
     ClearWeatherTypePersist()
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
-    SetEntityCollision(ped, true, true)
-    RequestCollisionAtCoord(back.x, back.y, back.z)
-    SetEntityCoords(ped, back.x, back.y, back.z, false, false, false, false)
-    SetEntityHeading(ped, backH)
-    SetEntityVisible(ped, true, false)
-    local t = GetGameTimer() + 4000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
-    FreezeEntityPosition(ped, false)
+    StudioC.LetGo(back, backH, 'the map flyover')
     if not wasGod then SetEntityInvincible(ped, false) end
     if StudioC.SetBusy then StudioC.SetBusy(false) end
     lib.notify({ type = 'success', description = ('Map flyover: %d pictures saved%s%s'):format(done,

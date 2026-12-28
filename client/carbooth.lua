@@ -148,6 +148,7 @@ function StudioC.CarBooth(models)
     local backH = GetEntityHeading(ped)
     backSpot = back
     local wasGod = GetPlayerInvincible(cache.playerId) or not GetEntityCanBeDamaged(ped)
+    StudioC.Hold('the vehicle booth')
     SetEntityInvincible(ped, true)
     FreezeEntityPosition(ped, true)
     SetEntityVisible(ped, false, false)
@@ -282,14 +283,7 @@ function StudioC.CarBooth(models)
     ClearWeatherTypePersist()
     SetRainLevel(-1.0)   -- rain follows the weather again
     TriggerEvent('qb-weathersync:client:EnableSync', 12)
-    SetEntityCollision(ped, true, true)
-    RequestCollisionAtCoord(back.x, back.y, back.z)
-    SetEntityCoords(ped, back.x, back.y, back.z, false, false, false, false)
-    SetEntityHeading(ped, backH)
-    SetEntityVisible(ped, true, false)
-    local t = GetGameTimer() + 4000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
-    FreezeEntityPosition(ped, false)
+    StudioC.LetGo(back, backH, 'the vehicle booth')
     if not wasGod then SetEntityInvincible(ped, false) end
     StudioC.SetBusy(false)
     lib.notify({ type = 'success', description = ('Vehicle booth: %d pictures saved%s%s%s'):format(done,
