@@ -113,6 +113,7 @@ local function take(name, view)
         if not tooDark(seen) then break end
     end
     Stage.Lamps(nil)
+    print(('[dps-studio] picture %s: brightness %d, black %d%%, burnt out %d%%, contrast %d'):format(name, math.floor(seen.mean), math.floor((seen.dark or 0) * 100), math.floor(seen.blown * 100), math.floor(seen.spread)))
     if seen.spread < 3 then return nil end   -- one flat colour: nothing in view
     return data
 end
@@ -157,6 +158,8 @@ local function photoRoom(room)
             Wait(100)
             eye = eyeNear(c, s[4], s[5], id)
         until eye or GetGameTimer() > t
+        if not eye then print(('[dps-studio] place %s: no floor in the area at %.1f, %.1f, %.1f, admin in %s, ground loaded %s'):format(room.name, c.x, c.y, c.z,
+            GetInteriorFromEntity(cache.ped), HasCollisionLoadedAroundEntity(cache.ped))) end
         local v = eye and bestView(eye, views, id)
         if v then views[#views + 1] = v end
         if v and #spots < 3 and #views < MAX_VIEWS then
@@ -178,7 +181,9 @@ local function photoRoom(room)
             if not ready then return 'notready' end
             Wait(2500)   -- the furniture and the walls sharpen up
         end
-        if not key then print(('[dps-studio] place %s: view %d of %d is not in the room'):format(room.name, i, #views)) end
+        print(('[dps-studio] place %s: view %d of %d, score %.1f, room %s, admin in %s, camera spot in %s, ready %s, loaded %s'):format(room.name, i, #views, v.score,
+            id, GetInteriorFromEntity(cache.ped), GetInteriorAtCoords(v.pos.x, v.pos.y, v.pos.z), IsInteriorReady(id), ready))
+        if not key then print(('[dps-studio] place %s: view %d of %d, the game never put it in the room'):format(room.name, i, #views)) end
         local data = (key or i == #views and done == 0) and take(room.name, v)
         if data and save(room.name, done + 1, data) then done = done + 1 end
     end
