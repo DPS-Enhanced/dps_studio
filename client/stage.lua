@@ -77,7 +77,25 @@ local function startWeather()
     lib.callback.await('dps-studio:weatherOff', false, false)
 end
 
+-- No glow, and the game's eye does not adjust: looking at something dark it opens up, and a lit shell
+-- burns out to white (data/timecycle_studio.xml).
+local PHOTO_LIGHT <const> = 'dps_photo'
+local lightOn = false
+
+local function photoLight(want)
+    if want == lightOn then return end
+    lightOn = want
+    if want then
+        SetTimecycleModifier(PHOTO_LIGHT)
+        SetTimecycleModifierStrength(1.0)
+        print(('[dps-studio] photo light %s is number %d, in use %d'):format(PHOTO_LIGHT, GetTimecycleModifierIndexByName(PHOTO_LIGHT), GetTimecycleModifierIndex()))
+    else
+        ClearTimecycleModifier()
+    end
+end
+
 local function restore()
+    photoLight(false)
     RenderScriptCams(false, false, 0, true, true)
     if cam then DestroyCam(cam, false); cam = nil end
     DisplayHud(true)
@@ -118,6 +136,7 @@ function Stage.Open(sealed, photos)
     SetEntityCollision(ped, false, false)
     SetEntityCoords(ped, SPOT.x, SPOT.y, SPOT.z - 40.0, false, false, false, false)
     if sealed then TriggerEvent('qb-weathersync:client:DisableSync') else TriggerEvent('qb-weathersync:client:DisableSync', 12) end
+    photoLight(photos == true)
     DisplayHud(false)
     DisplayRadar(false)
     cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', SPOT.x, SPOT.y - 5.0, SPOT.z, 0.0, 0.0, 0.0, 40.0, false, 0)
@@ -233,15 +252,16 @@ end
 ---The lamps for the next picture: { x, y, z, range, power }, or nil for none.
 function Stage.Lamps(list) lamps = list end
 
----The view as it is, not cut out: the picture, and how bright it came out.
+---The view as it is, not cut out: the picture, and how bright it came out. `around` leaves the
+---empty space round the shell out of the count.
 ---@return string? data the picture (data URI), table? { mean 0-255, spread, blown 0-1 }
-function Stage.View(model)
+function Stage.View(model, around)
     local data = shoot()
     if not isShot(data) then return nil end
     local p, settled = promise.new(), false
     local function settle(v) if not settled then settled = true; p:resolve(v) end end
     lookWait = { model = model, settle = settle }
-    SendNUIMessage({ action = 'stageLook', model = model, data = data })
+    SendNUIMessage({ action = 'stageLook', model = model, data = data, around = around == true })
     SetTimeout(6000, function() settle(false) end)
     local seen = Citizen.Await(p)
     lookWait = nil

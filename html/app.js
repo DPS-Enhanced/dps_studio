@@ -538,14 +538,24 @@
   }
   function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about), check: p.check ? obj(p.check) : null } : null; if (S.shown && S.tab === 'shells') render(true); }); }
   // How bright a plain shot came out, so the booth can turn its lamps up or down.
-  function stageLook(model, dataUri) {
+  // `around`: the shell is seen from above, so what has the colour of the picture's edge is left out.
+  function stageLook(model, dataUri, around) {
     const img = new Image();
     img.onload = () => {
       const c = document.createElement('canvas'); c.width = 160; c.height = 90;
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 160, 90);
-      const px = g.getImageData(0, 0, 160, 90).data, n = 160 * 90;
-      let sum = 0, sq = 0, blown = 0;
-      for (let o = 0; o < px.length; o += 4) { const l = px[o] * 0.299 + px[o + 1] * 0.587 + px[o + 2] * 0.114; sum += l; sq += l * l; if (l > 248) blown++; }
+      const px = g.getImageData(0, 0, 160, 90).data;
+      let edge = null;
+      if (around) {
+        const mid = (c0) => { const v = []; for (let x = 0; x < 160; x += 2) v.push(px[(3 * 160 + x) * 4 + c0], px[(86 * 160 + x) * 4 + c0]); v.sort((a, b) => a - b); return v[v.length >> 1]; };
+        edge = [mid(0), mid(1), mid(2)];
+      }
+      let sum = 0, sq = 0, blown = 0, n = 0;
+      for (let o = 0; o < px.length; o += 4) {
+        if (edge && Math.abs(px[o] - edge[0]) + Math.abs(px[o + 1] - edge[1]) + Math.abs(px[o + 2] - edge[2]) < 36) continue;
+        const l = px[o] * 0.299 + px[o + 1] * 0.587 + px[o + 2] * 0.114; n++; sum += l; sq += l * l; if (l > 240) blown++;
+      }
+      if (n < 140) { post('stageLookDone', { model, mean: 0, spread: 0, blown: 0 }); return; }
       const mean = sum / n;
       post('stageLookDone', { model, mean, spread: Math.sqrt(Math.max(0, sq / n - mean * mean)), blown: blown / n });
     };
@@ -1258,7 +1268,7 @@
           .then(() => { setTab(m.tab || store('dps-studio-tab', 'rooms')); list.focus(); });
         break;
       case 'stageCut': if (m.model && m.data && m.bare && m.out) stageShot(m.model, m.data, m.bare, m.out); break;
-      case 'stageLook': if (m.model && m.data) stageLook(m.model, m.data); break;
+      case 'stageLook': if (m.model && m.data) stageLook(m.model, m.data, m.around === true); break;
       case 'carCrop': if (m.model && m.data && m.bare) carShot(m.model, m.data, m.bare); break;
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;
       case 'hide': S.shown = false; clearTimeout(S.shellTimer); closeModal(); app.hidden = true; stage.hidden = true; break;
