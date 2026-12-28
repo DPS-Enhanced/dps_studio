@@ -635,6 +635,23 @@
     img.onerror = () => post('stageLookDone', { model });
     img.src = dataUri;
   }
+  // A picture that came out dark, brightened: the dark parts the most, the bright ones hardly.
+  function stageLift(model, dataUri, mean) {
+    const done = (b64) => post('stageLiftDone', { model, b64 });
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const im = g.getImageData(0, 0, c.width, c.height), px = im.data;
+      const power = Math.min(1, Math.max(0.55, Math.log(105 / 255) / Math.log(Math.max(mean, 2) / 255)));
+      const to = new Uint8ClampedArray(256).map((_, v) => Math.round(255 * Math.pow(v / 255, power)));
+      for (let o = 0; o < px.length; o += 4) { px[o] = to[px[o]]; px[o + 1] = to[px[o + 1]]; px[o + 2] = to[px[o + 2]]; }
+      g.putImageData(im, 0, 0);
+      done(c.toDataURL('image/webp', 0.86));
+    };
+    img.onerror = () => done(false);
+    img.src = dataUri;
+  }
   // The vehicle booth's cut.
   function carShot(model, dataUri, bareUri) { cutShot(model, dataUri, bareUri, { W: 1920, H: 1080, w: 960, h: 540, quality: 0.86, done: 'carCropDone' }); }
   // The cut for furniture and peds (client/stage.lua). `out` is the finished picture's size.
@@ -1371,6 +1388,7 @@
           .then(() => { setTab(m.tab || store('dps-studio-tab', 'rooms')); list.focus(); });
         break;
       case 'stageCut': if (m.model && m.data && m.bare && m.out) stageShot(m.model, m.data, m.bare, m.out); break;
+      case 'stageLift': if (m.model && m.data) stageLift(m.model, m.data, m.mean); break;
       case 'stageLook': if (m.model && m.data) stageLook(m.model, m.data, m.around === true); break;
       case 'carCrop': if (m.model && m.data && m.bare) carShot(m.model, m.data, m.bare); break;
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;

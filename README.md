@@ -193,6 +193,9 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.17.0.** Interior photos are quicker: the best two views of a room, taken as soon as they are
+  sharp, from the floors `dps_housing` measured. A dark picture is brightened after it is taken, a blank wall is thrown
+  away. Not seen in game yet.
 - **28 December 2026, 1.16.2.** Interior photos: the camera tells the game which room it is in, so a room is never half
   drawn. It finds the floor in tall rooms and rooms with levels, lights a dark room with bright windows, leaves out views
   from outside, the screen stays black between pictures, and it waits until the picture stops getting sharper. It picks the angles with

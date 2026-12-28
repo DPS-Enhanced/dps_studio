@@ -17,12 +17,17 @@ StudioC.Stage = Stage
 
 local on, stopAsked = false, false
 local cam, back, backH, wasGod, sheet, lamps, fov, near
-local cutWait, lookWait
+local cutWait, lookWait, liftWait
 local cover, inRoom = false, nil   -- the screen black while a place loads; the room the camera is in: { interior, room key }
 local hour, slips, slipHour = 12, 0, 0   -- the hour the stage holds (nil: none), how often the game was on another one, and which
 
 RegisterNUICallback('stageLookDone', function(d, cb)
     if lookWait and d and d.model == lookWait.model then lookWait.settle(type(d.mean) == 'number' and d or false) end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('stageLiftDone', function(d, cb)
+    if liftWait and d and d.model == liftWait.model then liftWait.settle(type(d.b64) == 'string' and d.b64 or false) end
     cb({ ok = true })
 end)
 
@@ -279,6 +284,18 @@ function Stage.View(model, around)
     local seen = Citizen.Await(p)
     lookWait = nil
     return data, seen or nil
+end
+
+---A dark picture brightened. mean: how bright it is now (Stage.View). The same picture when that did not work.
+function Stage.Lift(model, data, mean)
+    local p, settled = promise.new(), false
+    local function settle(v) if not settled then settled = true; p:resolve(v) end end
+    liftWait = { model = model, settle = settle }
+    SendNUIMessage({ action = 'stageLift', model = model, data = data, mean = mean })
+    SetTimeout(6000, function() settle(false) end)
+    local lit = Citizen.Await(p)
+    liftWait = nil
+    return isShot(lit) and lit or data
 end
 
 ---Lets the admin walk about in what stands on the stage, or puts them away again.
