@@ -88,6 +88,7 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 **Shells**
 - Preview any shell in the sky, orbit the camera, and walk inside before you use it.
 - **You start in a room (1.12.0, tested in game).** Studio measures every floor of the shell and starts you where there are walls round you, not in the gap under the house. **H** goes to the next floor first, then to other spots. If a place does not hold you, the next one is tried.
+- **Find front doors (1.13.0, not seen in game yet).** A home can only be made in a shell once its front door is known. This takes ten shells at a time, goes along their walls and stands you in front of the best guess, marked in orange. **E** takes it, the **arrow keys** show the next guess, **Enter** takes the spot you stand on, facing into the room, **Delete** skips the shell and **Backspace** stops. dps_housing saves it, with the name and type it has for that shell; Prepare a shell changes those later. The game log says which guess was right. Needs dps_housing.
 - **Check all shells (1.12.0, not seen in game yet).** One button stands you in every shell in turn and sees if the floor holds. **Backspace** stops it; the button carries on where it stopped. A shell that takes the game down is marked and left out of later runs. The shell you pick shows its result, and when all are done the button checks the bad ones again. The numbers behind each result are in the game log and in `dps_studio_shellcheck`.
 
 **Inspect**
