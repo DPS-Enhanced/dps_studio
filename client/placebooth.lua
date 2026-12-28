@@ -217,7 +217,10 @@ local function photoRoom(room)
     for i, f in ipairs(floors) do look(eyeOver(f, id, i == 1 and 3000 or 500)) end
     for i = 1, math.min(#spots, 3) do
         local s = spots[i]
-        look(eyeNear(at + vec3(s[1] + 0.0, s[2] + 0.0, s[3] + 0.0), s[4], s[5], id))
+        -- the boxes of some rooms are nowhere near the room: one with no measured floor at its height is left out
+        local real = #floors == 0
+        for _, f in ipairs(room.floors or {}) do real = real or f[3] > s[3] - 3.0 and f[3] < s[3] + s[5] + 1.0 end
+        if real then look(eyeNear(at + vec3(s[1] + 0.0, s[2] + 0.0, s[3] + 0.0), s[4], s[5], id)) end
     end
     if #views == 0 then print(('[dps-studio] place %s: no floor, %d measured, %d areas, admin in %s, ground loaded %s'):format(room.name, #floors, #spots,
         GetInteriorFromEntity(cache.ped), HasCollisionLoadedAroundEntity(cache.ped))) end
