@@ -7,7 +7,7 @@ local RES = GetCurrentResourceName()
 local MAX_B64 = 600000
 
 local photos = {}    -- model -> { v = version, n = pictures inside, top = one from above }
-local skipped = {}   -- model -> 'empty', 'nofloor', 'failed' or 'crashed'
+local skipped = {}   -- model -> 'empty', 'nofloor', 'notready', 'failed' or 'crashed'
 local trying = {}    -- player -> the shell their booth is on right now
 local loaded = false
 
@@ -61,7 +61,7 @@ end)
 
 lib.callback.register('dps-studio:shellSkip', function(src, model, why)
     if not allowed(src) or not valid(model) then return false end
-    skipped[model] = (why == 'empty' or why == 'nofloor') and why or 'failed'
+    skipped[model] = (why == 'empty' or why == 'nofloor' or why == 'notready') and why or 'failed'
     put(model, skipped[model])
     return true
 end)

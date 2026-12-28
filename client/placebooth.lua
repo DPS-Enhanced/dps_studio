@@ -33,21 +33,22 @@ local function roomy(eye)
 end
 
 ---A point at eye height over the floor near `c`, with air round it.
-local function eyeNear(c, reach, high)
+---id: the room it has to be in.
+local function eyeNear(c, reach, high, id)
     for r = 0.0, math.min(reach, 6.0), 1.5 do
         for h = 0, r == 0.0 and 0 or 315, 45 do
             local p = c + dirOf(h) * r
             local floor = ray(p + vec3(0.0, 0.0, 1.5), p - vec3(0.0, 0.0, 2.0))
             if floor then
                 local eye = vec3(p.x, p.y, floor.z + math.min(1.7, math.max(1.0, high - 0.4)))
-                if roomy(eye) then return eye end
+                if GetInteriorAtCoords(eye.x, eye.y, eye.z) == id and roomy(eye) then return eye end
             end
         end
     end
 end
 
 ---The best view from round `eye` that is not one of `views` again: back to the wall, looking down the longest line.
-local function bestView(eye, views)
+local function bestView(eye, views, id)
     local far = {}
     for h = 0, 345, 15 do far[h] = open(eye, h, 25.0) end
     local best, score
@@ -56,7 +57,7 @@ local function bestView(eye, views)
         local s = math.max(back, 0.0) + (far[h] * 2 + far[(h + 15) % 360] + far[(h + 345) % 360]) / 4
         if not score or s > score then
             local pos = back > 0 and eye - dirOf(h) * back or eye
-            local new = true
+            local new = GetInteriorAtCoords(pos.x, pos.y, pos.z) == id
             for _, v in ipairs(views) do
                 if #(v.pos - pos) < 6.0 and turned(v.h, h) < 80.0 then new = false break end
             end
@@ -104,22 +105,24 @@ end
 local function photoRoom(room)
     local at = vec3(room.x, room.y, room.z)
     if not exports.dps_housing:RoomOn(room.label) then return 'failed' end
+    local id = exports.dps_housing:RoomId()
     local spots = #room.spots > 0 and room.spots or { { 0.0, 0.0, -1.0, 6.0, 4.0 } }
     local views = {}
     for _, s in ipairs(spots) do
         if #views >= MAX_VIEWS then break end
         local c = at + vec3(s[1] + 0.0, s[2] + 0.0, s[3] + 0.0)
         goTo(c + vec3(0.0, 0.0, 1.0))
+        exports.dps_housing:RoomSettle(c.x, c.y, c.z)
         local eye
         local t = GetGameTimer() + 6000
         repeat
             Wait(250)
-            eye = eyeNear(c, s[4], s[5])
+            eye = eyeNear(c, s[4], s[5], id)
         until eye or GetGameTimer() > t
-        local v = eye and bestView(eye, views)
+        local v = eye and bestView(eye, views, id)
         if v then views[#views + 1] = v end
         if v and #spots < 3 and #views < MAX_VIEWS then
-            v = bestView(eye, views)   -- a small room: a second look, the other way
+            v = bestView(eye, views, id)   -- a small room: a second look, the other way
             if v then views[#views + 1] = v end
         end
     end
@@ -127,8 +130,10 @@ local function photoRoom(room)
     local done = 0
     for i, v in ipairs(views) do
         goTo(v.pos)
+        StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
+        local ready = exports.dps_housing:RoomSettle(v.pos.x, v.pos.y, v.pos.z)
         if i == 1 then
-            StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
+            if not ready then return 'notready' end
             Wait(2500)   -- the furniture and the walls sharpen up
         end
         local data = take(room.name, v)
@@ -136,6 +141,19 @@ local function photoRoom(room)
     end
     if done == 0 then return 'empty' end
     lib.callback.await('dps-studio:shellDone', false, room.name, done, false)
+end
+
+---Waits until the street round a spot is loaded.
+local function streetReady(at)
+    local t = GetGameTimer() + 10000
+    NewLoadSceneStartSphere(at.x, at.y, at.z, 80.0, 0)
+    local loaded
+    repeat
+        Wait(100)
+        loaded = IsNewLoadSceneLoaded()
+    until loaded or GetGameTimer() > t
+    NewLoadSceneStop()
+    return loaded
 end
 
 ---@return string? why
@@ -149,6 +167,7 @@ local function photoFront(front)
         floor = ray(door + vec3(0.0, 0.0, 1.2), door - vec3(0.0, 0.0, 3.0))
     until floor or GetGameTimer() > t
     if not floor then return 'nofloor' end
+    if not streetReady(door) then return 'notready' end
     Wait(3500)   -- the street sharpens up
 
     -- The saved spot can be in the wall: of the spot and four beside it, the one with the most air.

@@ -193,6 +193,8 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.16.1.** Interior photos wait until the room is loaded and sharp, and the camera stays inside
+  the room. A room or a street that will not load is skipped, not photographed empty. Needs `dps_housing` 2.27.0. Not seen in game yet.
 - **28 December 2026, 1.16.0.** Making a room is easier to follow. "Pick a shell" opens the shell list at once, and
   everyone can go in until you change it in the room. A refused name stays on screen with the reason. Every step,
   every refusal and every screen error goes to the server log. Not seen in game yet.
