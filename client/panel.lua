@@ -903,6 +903,28 @@ RegisterNUICallback('spotGo', function(d, cb)
     cb({ ok = true })
 end)
 
+-- ---------------------------------------------------------------- voices (dps-voice library)
+RegisterNUICallback('voices', function(_, cb)
+    local r, err = lib.callback.await('dps-studio:voices', false)
+    cb(type(r) == 'table' and r or { err = err or 'No answer from the voice script' })
+end)
+for name, args in pairs({ voicePlay = { 'id' }, voiceKeep = { 'id' }, voiceLabels = { 'id', 'labels' }, voiceRemove = { 'id' }, voiceUnplace = { 'id' } }) do
+    RegisterNUICallback(name, function(d, cb) cb(call('dps-studio:' .. name, d[args[1]], args[2] and d[args[2]])) end)
+end
+
+RegisterNUICallback('voicePlace', function(d, cb)
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        local at = StudioC.PickPed('Who says this line?')
+        if at then
+            local r = call('dps-studio:voicePlace', d.id, at)
+            notify(r.ok, r.ok and 'Done. They say it when someone walks up' or (r.err or 'Not saved'))
+        end
+        show('voices')
+    end)
+end)
+
 RegisterNUICallback('spotMark', function(d, cb)
     StudioC.MarkSpot('spot', type(d.label) == 'string' and d.label or '')
     cb({ ok = true })
