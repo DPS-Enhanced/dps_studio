@@ -358,7 +358,7 @@
       h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
-      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + doorButton() + checkButton() + shellButton();
+      : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + doorButton() + checkButton() + placeButton() + shellButton();
     else if (t === 'portals') { const w = S.portals.filter((p) => !p.b).length; h = `<span class="grow">${S.portals.length} portals${w ? ', ' + w + ' waiting for the other side' : ''}.</span><button class="btn pri" data-a="portalNew">New portal: one side at my spot</button>`; }
     else if (t === 'spots') h = `<span class="grow">${S.spots.length} spots, newest first.</span><button class="btn pri" data-a="markSpot">Mark my spot</button>`;
     else if (t === 'doors') h = `<span class="grow">${S.doors.length} doors in the city's lock system.</span><button class="btn pri" data-a="doorNew">New door</button>`;
@@ -542,6 +542,13 @@
     const need = shellNeed().length;
     return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;Take photos · ${need.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every shell has photos</span>';
   }
+  // The place booth (client/placebooth.lua): the game's own interiors from inside, street doors from outside.
+  function placeButton() {
+    const P = S.shellPics && S.shellPics.places;
+    if (!P) return '';
+    const n = P.rooms + P.fronts;
+    return n ? `<button class="btn" data-a="placeBooth"><i class="fa-solid fa-camera"></i>&nbsp;Interior and street photos · ${n.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every interior and street door has photos</span>';
+  }
   // The shell check (client/shellcheck.lua): stands you in every shell and sees if the floor holds.
   const CHECK_TEXT = { ok: 'Floor checked: it holds.', open: 'Floor checked: it holds, but there are few walls round the spot.', spot: 'Floor checked: it holds in some places only.',
     falls: 'Floor checked: you fall through it.', nofloor: 'Floor checked: nothing solid to stand on.', failed: 'Floor check: the game would not load this shell.', crashed: 'Floor check: the game went down on this shell. Walking inside may crash your game.' };
@@ -567,7 +574,7 @@
     const n = doorNeed().length;
     return n ? `<button class="btn" data-a="doorFind"><i class="fa-solid fa-door-open"></i>&nbsp;Find front doors · ${n.toLocaleString('en-US')} to go</button>` : '';
   }
-  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about), check: p.check ? obj(p.check) : null, doors: Array.isArray(p.doors) ? p.doors : [] } : null; if (S.shown && S.tab === 'shells') render(true); }); }
+  function loadShellPics() { return post('shellPhotos').then((p) => { S.shellPics = p && p.about ? { base: p.base || '', have: obj(p.have), skip: obj(p.skip), about: obj(p.about), check: p.check ? obj(p.check) : null, doors: Array.isArray(p.doors) ? p.doors : [], places: p.places || null } : null; if (S.shown && S.tab === 'shells') render(true); }); }
   // How bright a plain shot came out, so the booth can turn its lamps up or down.
   // `around`: the shell is seen from above, so what has the colour of the picture's edge is left out.
   function stageLook(model, dataUri, around) {
@@ -1024,6 +1031,15 @@
         const text = `${list.length} shells. The panel closes and you stand in each one, in front of the best guess, marked in orange. E takes it, the arrow keys show the next guess, and Enter takes the spot you stand on. Backspace stops.`;
         if (!await confirmBox('Find front doors', text, 'Start')) return;
         post('doorFind', { models: list }).then((r) => result(r)); return;
+      }
+      case 'placeBooth': {
+        const P = S.shellPics && S.shellPics.places;
+        if (!P) return;
+        const text = P.first && P.rooms > 10
+          ? `First run, as a test: 10 game interiors and ${P.fronts} street doors. The panel closes and the camera goes to each one. Backspace stops it. Then look at them on the real estate screen.`
+          : `${P.rooms} interiors and ${P.fronts} street doors still need pictures. The panel closes and the booth runs on its own. Leave the game running. Backspace stops it, and it carries on next time.`;
+        if (!await confirmBox('Interior and street photos', text, 'Start')) return;
+        post('placeBooth').then((r) => result(r)); return;
       }
       case 'shellBooth': {
         const need = shellNeed();

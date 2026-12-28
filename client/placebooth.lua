@@ -1,0 +1,244 @@
+-- CLIENT (admin). The place booth: pictures of the game's own closed rooms from inside, and of the
+-- street door of every place from outside. Both lists come from dps_housing. A room is switched on, the
+-- camera goes to its biggest areas and looks down the longest open line. By day, in the room's own light.
+-- The server files them with the shell pictures (server/shellphotos.lua). Backspace stops; the next run
+-- carries on.
+
+StudioC = StudioC or {}
+
+local MAX_VIEWS <const> = 4
+local FOV <const> = 65.0
+local DARK <const> = 45        -- a picture darker than this (0 to 255) gets lamps
+local LAMP_TRIES <const> = { 0.5, 1.5, 4.0 }
+local OUT <const> = 14.0       -- how far the camera stands from a street door, in metres
+
+local ray = StudioC.Ray
+
+local function dirOf(h)
+    local r = math.rad(h)
+    return vec3(-math.sin(r), math.cos(r), 0.0)
+end
+
+local function turned(a, b) return math.abs((a - b + 180.0) % 360.0 - 180.0) end
+
+---How far it is open from `eye` towards heading `h`, up to `max` metres.
+local function open(eye, h, max)
+    local hit = ray(eye, eye + dirOf(h) * max)
+    return hit and #(hit - eye) or max
+end
+
+local function roomy(eye)
+    for h = 0, 315, 45 do if open(eye, h, 0.4) < 0.4 then return false end end
+    return true
+end
+
+---A point at eye height over the floor near `c`, with air round it.
+local function eyeNear(c, reach, high)
+    for r = 0.0, math.min(reach, 6.0), 1.5 do
+        for h = 0, r == 0.0 and 0 or 315, 45 do
+            local p = c + dirOf(h) * r
+            local floor = ray(p + vec3(0.0, 0.0, 1.5), p - vec3(0.0, 0.0, 2.0))
+            if floor then
+                local eye = vec3(p.x, p.y, floor.z + math.min(1.7, math.max(1.0, high - 0.4)))
+                if roomy(eye) then return eye end
+            end
+        end
+    end
+end
+
+---The best view from round `eye` that is not one of `views` again: back to the wall, looking down the longest line.
+local function bestView(eye, views)
+    local far = {}
+    for h = 0, 345, 15 do far[h] = open(eye, h, 25.0) end
+    local best, score
+    for h = 0, 345, 15 do
+        local back = math.min(far[(h + 180) % 360] - 0.6, 8.0)
+        local s = math.max(back, 0.0) + (far[h] * 2 + far[(h + 15) % 360] + far[(h + 345) % 360]) / 4
+        if not score or s > score then
+            local pos = back > 0 and eye - dirOf(h) * back or eye
+            local new = true
+            for _, v in ipairs(views) do
+                if #(v.pos - pos) < 6.0 and turned(v.h, h) < 80.0 then new = false break end
+            end
+            if new and roomy(pos) then best, score = { pos = pos, h = h + 0.0, ahead = far[h] }, s end
+        end
+    end
+    return best
+end
+
+---One picture in the light that is there; lamps only when it comes out dark.
+local function take(name, view)
+    local Stage = StudioC.Stage
+    Stage.Lamps(nil)
+    Stage.Look(view.pos, view.h, view.pitch or -6.0, view.fov or FOV)
+    Wait(900)
+    local data, seen = Stage.View(name)
+    if not data or not seen then return data end
+    local mid = view.pos + dirOf(view.h) * math.min(view.ahead or 6.0, 12.0) * 0.5
+    for _, power in ipairs(seen.mean < DARK and LAMP_TRIES or {}) do
+        Stage.Lamps({ { x = view.pos.x, y = view.pos.y, z = view.pos.z + 0.4, range = 14.0, power = power },
+            { x = mid.x, y = mid.y, z = mid.z + 0.8, range = 18.0, power = power } })
+        Wait(500)
+        local lit, now = Stage.View(name)
+        if not lit or not now or now.blown > 0.08 then break end
+        data, seen = lit, now
+        if seen.mean >= DARK then break end
+    end
+    Stage.Lamps(nil)
+    if seen.spread < 3 then return nil end   -- one flat colour: nothing in view
+    return data
+end
+
+local function save(name, key, data)
+    local ok, err = lib.callback.await('dps-studio:shellSave', false, name, tostring(key), data)
+    if not ok then print(('[dps-studio] %s picture %s: %s'):format(name, key, tostring(err))) end
+    return ok == true
+end
+
+local function goTo(at)
+    SetEntityCoordsNoOffset(cache.ped, at.x, at.y, at.z, false, false, false)
+    RequestCollisionAtCoord(at.x, at.y, at.z)
+end
+
+---@return string? why nil when the room has its pictures
+local function photoRoom(room)
+    local at = vec3(room.x, room.y, room.z)
+    if not exports.dps_housing:RoomOn(room.label) then return 'failed' end
+    local spots = #room.spots > 0 and room.spots or { { 0.0, 0.0, -1.0, 6.0, 4.0 } }
+    local views = {}
+    for _, s in ipairs(spots) do
+        if #views >= MAX_VIEWS then break end
+        local c = at + vec3(s[1] + 0.0, s[2] + 0.0, s[3] + 0.0)
+        goTo(c + vec3(0.0, 0.0, 1.0))
+        local eye
+        local t = GetGameTimer() + 6000
+        repeat
+            Wait(250)
+            eye = eyeNear(c, s[4], s[5])
+        until eye or GetGameTimer() > t
+        local v = eye and bestView(eye, views)
+        if v then views[#views + 1] = v end
+        if v and #spots < 3 and #views < MAX_VIEWS then
+            v = bestView(eye, views)   -- a small room: a second look, the other way
+            if v then views[#views + 1] = v end
+        end
+    end
+    if #views == 0 then return 'nofloor' end
+    local done = 0
+    for i, v in ipairs(views) do
+        goTo(v.pos)
+        if i == 1 then
+            StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
+            Wait(2500)   -- the furniture and the walls sharpen up
+        end
+        local data = take(room.name, v)
+        if data and save(room.name, done + 1, data) then done = done + 1 end
+    end
+    if done == 0 then return 'empty' end
+    lib.callback.await('dps-studio:shellDone', false, room.name, done, false)
+end
+
+---@return string? why
+local function photoFront(front)
+    local door = vec3(front.x, front.y, front.z)
+    goTo(door + vec3(0.0, 0.0, 1.0))
+    local floor
+    local t = GetGameTimer() + 10000
+    repeat
+        Wait(250)
+        floor = ray(door + vec3(0.0, 0.0, 1.2), door - vec3(0.0, 0.0, 3.0))
+    until floor or GetGameTimer() > t
+    if not floor then return 'nofloor' end
+    Wait(3500)   -- the street sharpens up
+
+    -- The saved spot can be in the wall: of the spot and four beside it, the one with the most air.
+    -- The street is where most of the air is.
+    local base, out, most
+    for i = 0, 4 do
+        local p = vec3(door.x, door.y, floor.z + 1.6)
+        if i > 0 then p = p + dirOf(front.h + i * 90.0) * 0.8 end
+        local sum, all = vec3(0.0, 0.0, 0.0), 0.0
+        for h = 0, 345, 15 do
+            local d = open(p, h, OUT)
+            sum, all = sum + dirOf(h) * d, all + d
+        end
+        if not most or all > most then base, out, most = p, sum, all end
+    end
+    local h = #out > 1.0 and math.deg(math.atan(-out.x, out.y)) or front.h
+    local function viewFrom(turn)
+        local away = open(base, h + turn, OUT) - 0.5
+        if away < 2.0 then return nil end
+        local pos = base + dirOf(h + turn) * away
+        local up = away * 0.18
+        local roof = ray(pos, pos + vec3(0.0, 0.0, up + 0.3))
+        if not roof then pos = pos + vec3(0.0, 0.0, up) else up = 0.0 end
+        return { pos = pos, h = (h + turn + 180.0) % 360.0, pitch = math.deg(math.atan(0.6 - up, away)), fov = 60.0, ahead = away, away = away }
+    end
+    local views = { viewFrom(0.0) }
+    local left, right = viewFrom(42.0), viewFrom(-42.0)
+    local side = left and right and (left.away >= right.away and left or right) or left or right
+    if side then views[#views + 1] = side end
+    if #views == 0 then return 'empty' end
+    local done = 0
+    for _, v in ipairs(views) do
+        local data = take(front.name, v)
+        if data and save(front.name, done + 1, data) then done = done + 1 end
+    end
+    if done == 0 then return 'empty' end
+    lib.callback.await('dps-studio:shellDone', false, front.name, done, false)
+end
+
+---The rooms and street doors with no pictures yet, and whether any room has been done.
+function StudioC.PlaceNeed()
+    if GetResourceState('dps_housing') ~= 'started' then return nil end
+    local ok, list = pcall(function() return exports.dps_housing:PhotoList() end)
+    local r = lib.callback.await('dps-studio:shellPhotos', false)
+    if not ok or type(list) ~= 'table' or not r or not r.base then return nil end
+    local need = { rooms = {}, fronts = {}, first = true }
+    for _, kind in ipairs({ 'rooms', 'fronts' }) do
+        for _, p in ipairs(list[kind] or {}) do
+            if r.have[p.name] then
+                if kind == 'rooms' then need.first = false end
+            elseif not r.skip[p.name] then
+                p.room = kind == 'rooms'
+                local t = need[kind]
+                t[#t + 1] = p
+            end
+        end
+    end
+    return need
+end
+
+function StudioC.PlaceBooth(list)
+    local Stage = StudioC.Stage
+    if type(list) ~= 'table' or #list == 0 then return end
+    if not Stage.Open(false, true) then return end
+    Stage.OwnLight()
+    local done, skipped, total = 0, 0, #list
+    local started = GetGameTimer()
+    for i, p in ipairs(list) do
+        if Stage.Stopped() then break end
+        Stage.Progress(p.room and 'Interior photos' or 'Street door photos', i, total, i > 3 and (GetGameTimer() - started) / (i - 1) or nil)
+        print(('[dps-studio] place %s: loading for its pictures'):format(p.name))
+        lib.callback.await('dps-studio:shellStart', false, p.name)   -- crash skip: the server knows which one is up
+        local ok, why = pcall(p.room and photoRoom or photoFront, p)
+        if not ok then print(('[dps-studio] place %s: %s'):format(p.name, tostring(why))) why = 'failed' end
+        Stage.Lamps(nil)
+        SetEntityCoordsNoOffset(cache.ped, Stage.SPOT.x, Stage.SPOT.y, Stage.SPOT.z - 40.0, false, false, false)
+        if p.room then exports.dps_housing:RoomOff() end
+        if why then
+            skipped = skipped + 1
+            lib.callback.await('dps-studio:shellSkip', false, p.name, why)
+            print(('[dps-studio] place %s: %s, skipped'):format(p.name, why))
+        else
+            done = done + 1
+        end
+        Wait(100)
+    end
+    lib.callback.await('dps-studio:shellStart', false, false)   -- run over: nothing is up
+    local stopped = Stage.Stopped()
+    Stage.Close()
+    print(('[dps-studio] place booth: %d done, %d skipped, %d asked for'):format(done, skipped, total))
+    lib.notify({ type = 'success', description = ('Place photos: %d done%s%s'):format(done,
+        skipped > 0 and (', ' .. skipped .. ' skipped') or '', stopped and '. Stopped, it carries on next time.' or '.') })
+end

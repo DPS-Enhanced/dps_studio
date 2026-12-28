@@ -70,6 +70,10 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - Pictures are 384 x 384 webp in `photos/peds/<model>.webp`, on your own server and address like the vehicle pictures. The `photos/peds` folder must exist.
 - Other scripts get the list on the game side with the `PedPhotos()` export: `{ base = address, have = { model = version } }`. A picture is at `<base>/<model>.webp`.
 
+**Interior and street photos (1.15.0, not yet seen in game)**
+
+The button "Interior and street photos" in the Shells tab photographs every closed room of the game that `dps_housing` offers, up to four pictures each, by day and in the room's own light, and the street door of every place from two sides. The first run is a test: 10 interiors and every street door. Later runs do what is left. Backspace stops, and a place that takes the game down is skipped next time. A street door that moves counts as a new one. The pictures show on the real estate screen.
+
 **Shell photos (1.11.0; the midnight light of 1.12.3 is not seen in game yet)**
 - One button on the Shells tab takes pictures of the inside of every shell. Many shells are sealed boxes, so the camera goes inside: up to four views, picked so that between them they see every room, and one from above with the roof left out.
 - The booth brings its own lamps and takes a picture again with more or less light until it is neither dark nor washed out. It stops `night_natural_disasters` while it runs and holds midnight on that admin's screen, so no sun shines through the walls; the weather script comes back on by itself, also when the admin leaves (1.12.7). It starts again with its own first weather and time.

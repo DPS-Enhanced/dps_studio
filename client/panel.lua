@@ -766,6 +766,8 @@ RegisterNUICallback('shellPhotos', function(_, cb)
     r.check = lib.callback.await('dps-studio:checkList', false)
     r.doors = {}
     for i, s in ipairs(StudioC.DoorNeed() or {}) do r.doors[i] = s.model end
+    local need = StudioC.PlaceNeed()
+    r.places = need and { rooms = #need.rooms, fronts = #need.fronts, first = need.first } or nil
     cb(r)
 end)
 
@@ -799,6 +801,26 @@ RegisterNUICallback('shellBooth', function(d, cb)
     cb({ ok = true })
     CreateThread(function()
         runBooth(StudioC.ShellBooth, list)
+        show('shells')
+    end)
+end)
+
+-- The first run is a test: ten interiors from all over the list, and every street door.
+RegisterNUICallback('placeBooth', function(_, cb)
+    if GetResourceState('screencapture') ~= 'started' then return cb({ ok = false, err = 'The place booth needs screencapture running' }) end
+    local need = StudioC.PlaceNeed()
+    local list = need and need.fronts or {}
+    local rooms = need and need.rooms or {}
+    local step = need and need.first and math.max(1, #rooms // 10) or 1
+    for i = 1, #rooms, step do
+        list[#list + 1] = rooms[i]
+        if step > 1 and i >= step * 9 + 1 then break end
+    end
+    if #list == 0 then return cb({ ok = false, err = 'Every place already has pictures' }) end
+    leave()
+    cb({ ok = true })
+    CreateThread(function()
+        runBooth(StudioC.PlaceBooth, list)
         show('shells')
     end)
 end)
