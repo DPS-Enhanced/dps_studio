@@ -21,7 +21,7 @@
     voices: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> play · type to search',
     history: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open · every change can be put back',
   };
-  const PH = { rooms: 'Search rooms…', place: 'Search furniture…', shells: 'Search shells: warehouse, office, garage…', inspect: 'Search scans…', spots: 'Search spots…', doors: 'Search doors: name, job, room…', portals: 'Search portals…', voices: 'Search voices: older, greeting…', history: 'Search history…' };
+  const PH = { rooms: 'Search rooms…', place: 'Search furniture…', shells: 'Search everything: arcade, bar, office, garage…', inspect: 'Search scans…', spots: 'Search spots…', doors: 'Search doors: name, job, room…', portals: 'Search portals…', voices: 'Search voices: older, greeting…', history: 'Search history…' };
 
   const S = { tab: 'rooms', boot: null, rooms: [], voices: { lines: [], chat: [], placed: [] }, spots: [], portals: [], hist: [], scans: [], here: null, pick: null,
               items: [], sel: -1, open: false, chip: { place: 'all', lib: 'lighting', shells: 'all', spots: 'all', voices: 'kept' }, q: {}, shellTimer: null, shown: false, pv: null,
@@ -175,14 +175,15 @@
         return out;
       }
       case 'shells': {
-        if (S.shellSrc === 'ipls') {
-          // DPS 2026-10-21: walk-in and drive-in interiors are two lists (a car drives into a drive-in room)
-          return (S.ipls || []).filter((e) => (e.mode || 'walk') === (S.iplMode || 'walk') && (S.chip.ipls === undefined || S.chip.ipls === 'all' || e.group === S.chip.ipls) && match(`${e.label} ${e.group} ${e.export}`))
-            .map((e) => ({ ipl: true, export: e.export, label: e.label, group: e.group, groups: e.groups, model: e.export, mode: e.mode || 'walk', plain: !!e.plain }));
-        }
-        if (!S.boot) return [];
-        const meta = S.boot.meta || {};
-        return S.boot.shells.filter((m) => (S.chip.shells === 'all' || (meta[m] && meta[m].use === S.chip.shells)) && match(shellWords(m))).map((m) => ({ model: m, meta: meta[m] }));
+        // typing searches every shell and every interior at once, whatever button is on; the buttons only sort the list
+        const typed = words_(q.value).length > 0, meta = (S.boot && S.boot.meta) || {};
+        const places = !typed && S.shellSrc !== 'ipls' ? [] : (S.ipls || []).filter((e) => (typed
+          ? match(`${e.label} ${e.group} ${e.about || ''} ${e.words || ''} ${e.mode === 'drive' ? 'car drive' : ''} ${e.export}`)
+          : (!S.iplCar || e.mode === 'drive') && (!S.chip.ipls || S.chip.ipls === 'all' || e.group === S.chip.ipls)))
+          .map((e) => ({ ipl: true, export: e.export, label: e.label, group: e.group, groups: e.groups, model: e.export, mode: e.mode || 'walk', plain: !!e.plain, about: e.about || '', pic: e.pic }));
+        if (typed) places.sort((a, b) => match(b.label) - match(a.label));   // its name says it: first
+        const empties = !S.boot || (!typed && S.shellSrc === 'ipls') ? [] : S.boot.shells.filter((m) => (typed || S.chip.shells === 'all' || (meta[m] && meta[m].use === S.chip.shells)) && match(shellWords(m))).map((m) => ({ model: m, meta: meta[m] }));
+        return places.concat(empties);
       }
       case 'inspect': return S.scans.filter((s) => match(`${s.name} ${s.kind} ${s.note || ''}`));
       case 'portals': return S.portals.filter((p) => match(`${p.label} ${p.id} ${p.b ? 'live' : 'needs other side'}`));
@@ -216,8 +217,9 @@
       if (it.hid) rt = `<span class="badge">${it.hid === 'empty' ? 'Empty photo' : it.hid === 'big' ? 'Too big' : it.hid === 'failed' ? 'Will not load' : it.hid === 'crashed' ? 'Crashed the game' : 'Hidden'}</span>`;
       if (it.piece) thumb = '<i class="fa-solid fa-location-crosshairs"></i>';
     } else if (tab === 'shells' && it.ipl) {
-      thumb = `<i class="fa-solid ${it.mode === 'drive' ? 'fa-car' : 'fa-building'}"></i>`;
-      nm = esc(it.label); mt = `${esc(it.group)} · ${it.plain ? 'as the game made it' : it.groups.length ? it.groups.length + ' style parts' : 'one look'}`;
+      const pic = it.pic && shellPic(it.pic, '1');
+      thumb = pic ? `<img class="full" src="${esc(pic)}" alt="" loading="lazy">` : `<i class="fa-solid ${it.mode === 'drive' ? 'fa-car' : 'fa-building'}"></i>`;
+      nm = esc(it.label); mt = `${esc(it.about)}<br><b>Teleport</b>${it.mode === 'drive' ? ' · a car fits' : ''} · ${esc(it.group)}`;
       const owner = takenBy(it.export);
       if (S.styling && S.styling.export === it.export) rt = '<span class="badge on">Styling</span>';
       else if (owner) { rt = `<span class="badge">Taken by ${esc(owner.label)}</span>`; if (S.pick) cls = ' taken'; }
@@ -300,11 +302,12 @@
       }
       const owner = S.pick && takenBy(it.export);
       if (owner) return `<div class="det"><p>Taken by <b>${esc(owner.label)}</b>. Each interior serves one room, so pick another one.</p></div>`;
-      const drive = it.mode === 'drive' ? '<p>Drive-in: a car pulled up to the door goes inside with everyone in it. Set the arrival spot where a car fits.</p>' : '';
+      const drive = it.mode === 'drive' ? '<p>A car fits: one pulled up to the door goes inside with everyone in it. Set the arrival spot where a car fits.</p>' : '';
       const how = drive + (S.pick ? '<p>Go inside, stand where people should arrive, face into the room and press <kbd>G</kbd>.</p>' : it.plain ? '<p>Go inside to see it. It keeps the look the game gave it.</p>' : '<p>Go inside to see it. Style changes show straight away while you are in there.</p>');
-      if (it.plain) return `<div class="det">${how}<div class="acts"><button class="pri" data-a="iplGo">Go inside <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
+      const pics = it.pic && S.shellPics && S.shellPics.have[it.pic] ? shellPics(it.pic) : '';
+      if (it.plain) return `<div class="det place">${pics}${how}<div class="acts"><button class="pri" data-a="iplGo">Go inside <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
       const save = S.styling && S.styling.export === it.export ? '<button class="pri" data-a="saveStyle">Save style to the room</button>' : '';
-      return `<div class="det">${how}<span class="lbl">Style</span><div class="chips inl">${presets}</div>${parts}
+      return `<div class="det place">${pics}${how}<span class="lbl">Style</span><div class="chips inl">${presets}</div>${parts}
         <div class="acts">${save}<button class="${save ? '' : 'pri'}" data-a="iplGo">Go inside <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
     }
     if (tab === 'shells') {
@@ -371,8 +374,8 @@
     if (!banner.hidden && S.pick && (S.pick.step || 2) === 2) banner.innerHTML = `<div class="flowtop"><span>Making <b>${esc(S.pick.label)}</b>: where does it lead?</span>${stepBar(2)}</div>
       <div class="leads">
         <button class="lead" data-a="leadShell"><i class="fa-solid fa-cube"></i><b>A shell</b><small>An empty room under the map that you decorate.</small></button>
-        <button class="lead" data-a="leadIpl"><i class="fa-solid fa-building"></i><b>A game interior</b><small>A real inside from the game, like the After Hours club or the Music Locker.</small></button>
-        <button class="lead" data-a="leadPlace"><i class="fa-solid fa-person-walking"></i><b>Anywhere I walk to</b><small>Any shop, station or map you can stand in.</small></button>
+        <button class="lead" data-a="leadIpl"><i class="fa-solid fa-building"></i><b>A game interior</b><small>A finished place: arcade, club, office, lab, garage. People teleport in at the door.</small></button>
+        <button class="lead" data-a="leadPlace"><i class="fa-solid fa-person-walking"></i><b>Anywhere I walk to</b><small>A place on the map people can already walk into.</small></button>
       </div>
       <div class="flowbtns"><button class="btn" data-a="pickBack">Back</button></div>`;
     else if (!banner.hidden && S.pick) banner.innerHTML = `<div class="flowtop"><span>Making <b>${esc(S.pick.label)}</b>: pick the ${S.shellSrc === 'ipls' ? 'interior' : 'shell'}, go inside and press <kbd>G</kbd> where people arrive.</span>${stepBar(3)}</div>
@@ -384,7 +387,7 @@
       const r = roomByName(S.here);
       h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
-      ? `<span class="grow">${(S.ipls || []).filter((e) => (e.mode || 'walk') === 'walk').length} walk-in and ${(S.ipls || []).filter((e) => e.mode === 'drive').length} drive-in game interiors, closed ones only. Each serves one room.</span>`
+      ? `<span class="grow">${(S.ipls || []).length} finished places. All are teleports: people press E at a door on the street. Each serves one room.</span>`
       : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + doorButton() + checkButton() + placeButton() + shellButton();
     else if (t === 'portals') { const w = S.portals.filter((p) => !p.b).length; h = `<span class="grow">${S.portals.length} portals${w ? ', ' + w + ' waiting for the other side' : ''}.</span><button class="btn pri" data-a="portalNew">New portal: one side at my spot</button>`; }
     else if (t === 'spots') h = `<span class="grow">${S.spots.length} spots, newest first.</span><button class="btn pri" data-a="markSpot">Mark my spot</button>`;
@@ -404,9 +407,8 @@
     else if (t === 'shells') {
       const srcs = `<button class="chip src${S.shellSrc === 'shells' ? ' on' : ''}" data-ss="shells"><i class="fa-solid fa-cube"></i> Shells</button><button class="chip src${S.shellSrc === 'ipls' ? ' on' : ''}" data-ss="ipls"><i class="fa-solid fa-building"></i> Interiors${S.ipls ? ' · ' + S.ipls.length : ''}</button><span class="brk"></span>`;
       if (S.shellSrc === 'ipls') {
-        const mode = S.iplMode || 'walk';
-        const modes = `<button class="chip src${mode === 'walk' ? ' on' : ''}" data-im="walk"><i class="fa-solid fa-person-walking"></i> Walk-in</button><button class="chip src${mode === 'drive' ? ' on' : ''}" data-im="drive"><i class="fa-solid fa-car"></i> Drive-in</button><span class="brk"></span>`;
-        const groups = Array.from(new Set((S.ipls || []).filter((e) => (e.mode || 'walk') === mode).map((e) => e.group))).sort();
+        const modes = `<button class="chip src${S.iplCar ? ' on' : ''}" data-im="car" aria-pressed="${!!S.iplCar}"><i class="fa-solid fa-car"></i> A car fits</button><span class="brk"></span>`;
+        const groups = Array.from(new Set((S.ipls || []).filter((e) => !S.iplCar || e.mode === 'drive').map((e) => e.group))).sort();
         c = srcs + modes + [['all', 'All']].concat(groups.map((g) => [g, g])).map(([k, l]) => `<button class="chip${(S.chip.ipls || 'all') === k ? ' on' : ''}" data-c="${esc(k)}">${esc(l)}</button>`).join('');
       } else if (S.boot) {
         const uses = Array.from(new Set(Object.values(S.boot.meta || {}).map((m) => m.use))).sort();
@@ -901,7 +903,7 @@
         });
         if (!v) return;
         S.pick = { name, label: v[1], step: 3 };
-        S.shellSrc = 'shells'; S.q.shells = ''; S.chip.shells = 'all';
+        S.shellSrc = 'shells'; S.q.shells = ''; S.chip.shells = S.chip.ipls = 'all'; S.iplCar = false;
         if (S.tab === 'shells') q.value = '';
         setTab('shells'); return;
       }
@@ -990,8 +992,8 @@
         if (!it || !it.name) return;
         post('roomAccess', { name: it.name, access: accessOut('room:' + it.name) }).then((r) => { if (result(r, 'Saved')) { delete S.acc['room:' + it.name]; load(); } }); return;
       }
-      case 'useShell': case 'leadShell': if (S.pick) S.pick.step = 3; S.shellSrc = 'shells'; setTab('shells'); return;
-      case 'useIpl': case 'leadIpl': if (S.pick) S.pick.step = 3; S.shellSrc = 'ipls'; post('previewStop'); S.pv = null; setTab('shells'); return;
+      case 'useShell': case 'leadShell': if (S.pick) S.pick.step = 3; S.shellSrc = 'shells'; S.q.shells = ''; S.chip.shells = 'all'; setTab('shells'); return;
+      case 'useIpl': case 'leadIpl': if (S.pick) S.pick.step = 3; S.shellSrc = 'ipls'; S.q.shells = ''; S.chip.ipls = 'all'; S.iplCar = false; post('previewStop'); S.pv = null; setTab('shells'); return;
       case 'usePlace': case 'leadPlace': if (S.pick) S.pick.step = 3; post('placeWalk').then((r) => { if (!result(r) && S.pick) { S.pick.step = 2; render(true); } }); return;
       case 'pickBack': {   // one step back, never out of the whole room without asking
         if (!S.pick) return;
@@ -1024,7 +1026,7 @@
         const base = JSON.parse(JSON.stringify(it.style || {}));
         const on = obj(base.on); Object.keys(on).forEach((g) => { on[g] = obj(on[g]); });
         S.iplStyle[it.ipl] = { preset: base.preset || 'default', choice: obj(base.choice), on };
-        S.shellSrc = 'ipls'; q.value = ''; S.chip.ipls = 'all';
+        S.shellSrc = 'ipls'; q.value = ''; S.q.shells = ''; S.chip.ipls = 'all'; S.iplCar = false;
         setTab('shells');
         setTimeout(() => { const i = S.items.findIndex((x) => x.export === it.ipl); if (i >= 0) select(i, true); }, 60);
         return;
@@ -1200,7 +1202,8 @@
     const tbtn = e.target.closest('.mode'); if (tbtn) { setTab(tbtn.dataset.t); return; }
     const c = e.target.closest('.chip'); if (c && chips.contains(c)) {
       if (c.dataset.s) { setSrc(c.dataset.s); return; }
-      if (c.dataset.im) { S.iplMode = c.dataset.im; S.chip.ipls = 'all'; render(false); return; }
+      if (c.dataset.im) { S.iplCar = !S.iplCar; S.chip.ipls = 'all'; q.value = ''; render(false); return; }
+      if (S.tab === 'shells') q.value = '';   // a button shows its list, not the last search
       if (c.dataset.ss) { S.shellSrc = c.dataset.ss; if (S.shellSrc === 'ipls') post('previewStop'); S.pv = null; render(false); return; }
       if (S.tab === 'shells' && S.shellSrc === 'ipls') { S.chip.ipls = c.dataset.c; render(false); return; }
       S.chip[S.tab === 'place' && S.src !== 'housing' ? 'lib' : S.tab] = c.dataset.c; render(false); return;

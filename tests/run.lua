@@ -6,6 +6,7 @@ dofile('shared/logic.lua')
 dofile('shared/shellmeta.lua')
 dofile('shared/ipls.lua')
 dofile('shared/gameinteriors.lua')
+dofile('shared/interiorkinds.lua')
 dofile('shared/crowds.lua')
 
 local fails, n = 0, 0
@@ -235,7 +236,23 @@ for _, e in ipairs(StudioGameInteriors) do
 end
 check('game interiors: filled, no duplicate keys across both lists', #StudioGameInteriors > 50 and not gdup)
 check('game interiors: every row complete, mode walk or drive', not gbad and walk > 0 and drive > 0)
-check('game interiors: Split Sides is offered', StudioInteriorInfo.gi_v_comedy_2 ~= nil and StudioInteriorInfo.gi_v_comedy_2.label == 'Split Sides comedy club')
+check('game interiors: Split Sides is offered', StudioInteriorInfo.gi_v_comedy_2 ~= nil and StudioInteriorInfo.gi_v_comedy_2.label == 'Comedy club')
+do
+    local bare, twice, seen, arcade = {}, {}, {}, nil
+    for _, list in ipairs({ StudioIpls, StudioGameInteriors }) do
+        for _, e in ipairs(list) do
+            if not e.hide and not e.twin then
+                if not e.about then bare[#bare + 1] = e.export or e.key end
+                if seen[e.label] then twice[#twice + 1] = e.label end
+                seen[e.label] = true
+                if e.label == 'Arcade' then arcade = e.group end
+            end
+        end
+    end
+    check('interiors: every offered one has a plain name and says what it is: ' .. table.concat(bare, ', '), #bare == 0)
+    check('interiors: no name twice: ' .. table.concat(twice, ', '), #twice == 0)
+    check('interiors: the arcade is under Entertainment', arcade == 'Entertainment')
+end
 check('interior info: open-world bob74 places are hidden', StudioInteriorInfo.GetBahamaMamasObject.hide == true)
 check('interior info: mode lookup', Studio.InteriorMode('GetGunrunningBunkerObject') == 'drive' and Studio.InteriorMode('gi_v_comedy_2') == 'walk' and Studio.InteriorMode('at:1,2,3') == 'walk')
 -- DPS 2026-10-22: club crowds

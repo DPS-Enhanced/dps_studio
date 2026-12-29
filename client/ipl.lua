@@ -142,7 +142,7 @@ function StudioC.IplCatalogue()
                     groups[i] = { key = g.key, kind = g.kind, options = opts }
                 end
                 if not e.hide then   -- DPS 2026-10-21: open-world places are never offered for a room
-                    catalogue[#catalogue + 1] = { export = e.export, group = e.group, label = e.label, groups = groups, mode = e.mode or 'walk', crowd = e.crowd or false }
+                    catalogue[#catalogue + 1] = { export = e.export, group = e.group, label = e.label, groups = groups, mode = e.mode or 'walk', crowd = e.crowd or false, about = e.about, pic = e.pic, words = e.words }
                 end
             end
         end
@@ -152,11 +152,11 @@ function StudioC.IplCatalogue()
     -- one of our maps replaced it: leave it out so a room never fights a map.
     local build = GetGameBuildNumber()
     for _, e in ipairs(StudioGameInteriors or {}) do
-        if (e.build or 0) <= build then
+        if (e.build or 0) <= build and not e.twin then
             local id = GetInteriorAtCoordsWithType(e.at.x, e.at.y, e.at.z, e.name)
             if id ~= 0 or not IsIplActive(e.ipl) then
                 byExport[e.key] = { entry = e, groups = {}, at = e.at, plain = true }
-                catalogue[#catalogue + 1] = { export = e.key, group = e.group, label = e.label, groups = {}, mode = e.mode, crowd = e.crowd or false, plain = true }
+                catalogue[#catalogue + 1] = { export = e.key, group = e.group, label = e.label, groups = {}, mode = e.mode, crowd = e.crowd or false, plain = true, about = e.about, pic = e.pic, words = e.words }
             end
         end
     end
@@ -170,7 +170,7 @@ local turnedOn = {}   -- map files this player switched on for a plain interior 
 local function plainLoad(info)
     local e = info.entry
     if not IsIplActive(e.ipl) then RequestIpl(e.ipl); turnedOn[e.ipl] = true end
-    local id, t = 0, GetGameTimer() + 3000
+    local id, t = 0, GetGameTimer() + 6000
     repeat
         id = GetInteriorAtCoordsWithType(e.at.x, e.at.y, e.at.z, e.name)
         if id == 0 then Wait(50) end
@@ -186,9 +186,7 @@ end
 
 ---A spot to stand in a plain interior: the middle of its biggest room, a metre above that
 ---room's floor (the game's interior origin is often in a wall or under the floor).
-local function plainSpot(info)
-    local id = plainLoad(info)
-    if id == 0 then return info.at end
+local function plainSpot(info, id)
     local best, vol = nil, 0
     for r = 1, GetInteriorRoomCount(id) - 1 do   -- room 0 is the outside ("limbo")
         local ax, ay, az, bx, by, bz = GetInteriorRoomExtents(id, r)   -- the room's box, in the interior's own space
@@ -323,6 +321,60 @@ local visit   -- { export, back = vec4, style }
 function StudioC.IplVisiting() return visit and visit.export end
 function StudioC.IplVisitStyle() return visit and visit.style end
 
+local LOAD <const> = 15000     -- the longest wait behind the dark screen
+local NO_FLOOR <const> = 1500  -- all loaded and still no floor: this spot has none
+
+---The spots to try, the best first: { x, y, z = the floor or a little above it, h }.
+local function spotsOf(info, id)
+    local measured = {}
+    if GetResourceState('dps_housing') == 'started' then
+        for _, f in ipairs(exports.dps_housing:RoomFloors(info.at.x, info.at.y, info.at.z) or {}) do
+            if id ~= 0 and (f.away < 1.0 or GetInteriorAtCoords(f.x, f.y, f.z + 1.0) == id) then measured[#measured + 1] = f end
+        end
+    end
+    local own = info.plain and plainSpot(info, id) or info.at
+    own = { x = own.x, y = own.y, z = own.z }
+    table.insert(measured, info.plain and #measured + 1 or 1, own)   -- bob74 names a spot by hand, the game's rooms do not
+    return measured
+end
+
+---Stands the player, held still, on the first spot that is loaded, in the room and has a floor. Behind a dark screen only.
+---@return boolean ok
+local function putIn(info, id)
+    local ped, giveUp = cache.ped, GetGameTimer() + LOAD
+    for n, s in ipairs(spotsOf(info, id)) do
+        SetEntityCoordsNoOffset(ped, s.x, s.y, s.z + 1.0, false, false, false)
+        NewLoadSceneStartSphere(s.x, s.y, s.z + 1.0, 60.0, 0)
+        local floor, ready
+        repeat
+            RequestCollisionAtCoord(s.x, s.y, s.z)
+            Wait(50)
+            local loaded = HasCollisionLoadedAroundEntity(ped) and IsNewLoadSceneLoaded() and (id == 0 or IsInteriorReady(id))
+            if loaded then
+                ready = ready or GetGameTimer()
+                floor = StudioC.Ray(vec3(s.x, s.y, s.z + 0.8), vec3(s.x, s.y, s.z - 3.0))
+                if floor and id ~= 0 and GetInteriorAtCoords(floor.x, floor.y, floor.z + 1.0) ~= id then floor = nil end
+            end
+        until floor or ready and GetGameTimer() - ready > NO_FLOOR or GetGameTimer() > giveUp
+        NewLoadSceneStop()
+        print(('[dps-studio] go inside %s: spot %d, loaded %s, floor %s'):format(info.entry.label, n, ready ~= nil, floor ~= nil))
+        if floor then
+            SetEntityCoordsNoOffset(ped, s.x, s.y, floor.z + 1.0, false, false, false)
+            if s.h then SetEntityHeading(ped, s.h + 0.0) end
+            local t = GetGameTimer() + 1000
+            while id ~= 0 and GetInteriorFromEntity(ped) ~= id and GetGameTimer() < t do Wait(50) end
+            if id ~= 0 and GetInteriorFromEntity(ped) ~= id and GetResourceState('dps_housing') == 'started' then
+                -- nothing of a room is drawn until the game knows the player is in it
+                local key = exports.dps_housing:RoomKeyAt(id, s.x, s.y, floor.z + 1.0)
+                if key then ForceRoomForEntity(ped, id, key) end
+            end
+            return true
+        end
+        if GetGameTimer() > giveUp then return false end
+    end
+    return false
+end
+
 function StudioC.IplVisit(export, style)
     local at = StudioC.IplAt(export)
     if not at then return false, 'That interior did not load' end
@@ -336,13 +388,25 @@ function StudioC.IplVisit(export, style)
     visit.export, visit.style = export, style
     DoScreenFadeOut(250)
     Wait(300)
-    StudioC.IplApply(export, style)
-    if byExport[export] and byExport[export].plain then at = plainSpot(byExport[export]) end
+    local info = byExport[export]
+    SendNUIMessage({ action = 'keys', title = 'Loading ' .. info.entry.label, keys = { { 'Wait', 'big places take a few seconds' } } })
     FreezeEntityPosition(ped, true)
-    RequestCollisionAtCoord(at.x, at.y, at.z)
-    SetEntityCoords(ped, at.x, at.y, at.z, false, false, false, false)
-    local t = GetGameTimer() + 3000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
+    StudioC.IplApply(export, style)
+    local id = 0
+    if info.plain then
+        id = GetInteriorAtCoordsWithType(info.entry.at.x, info.entry.at.y, info.entry.at.z, info.entry.name)
+    else
+        SetEntityCoordsNoOffset(ped, at.x, at.y, at.z + 1.0, false, false, false)
+        local t = GetGameTimer() + 3000
+        repeat Wait(50) id = GetInteriorAtCoords(at.x, at.y, at.z + 0.5) until id ~= 0 or GetGameTimer() > t
+    end
+    local ok = (id ~= 0 or not info.plain) and putIn(info, id)
+    SendNUIMessage({ action = 'keys' })
+    if not ok then
+        StudioC.IplLeave()
+        return false, ('%s did not load, or has no floor to stand on. You are back where you were.'):format(info.entry.label)
+    end
+    SetEntityVelocity(ped, 0.0, 0.0, 0.0)
     FreezeEntityPosition(ped, false)
     DoScreenFadeIn(300)
     return true
@@ -378,4 +442,15 @@ AddEventHandler('onResourceStop', function(res)
     SetEntityCoords(cache.ped, visit.back.x, visit.back.y, visit.back.z, false, false, false, false)
     FreezeEntityPosition(cache.ped, false)
     DoScreenFadeIn(0)
+end)
+
+---What the rooms of dps_housing are, in plain words: { [picture name] = { name, group, about, words } }. For its own list.
+exports('PlaceWords', function()
+    local out = {}
+    for _, list in ipairs({ StudioIpls or {}, StudioGameInteriors or {} }) do
+        for _, e in ipairs(list) do
+            if e.pic and not e.twin then out[e.pic] = { name = e.label, group = e.group, about = e.about, words = e.words } end
+        end
+    end
+    return out
 end)

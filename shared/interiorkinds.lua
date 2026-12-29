@@ -1,0 +1,230 @@
+-- SHARED. What every closed interior IS and what to use it for: what the Shells tab shows and searches.
+-- key = { group, name, what is in it and what it is good for, its room in dps_housing (for the pictures), more search words }
+-- false = the same room is on the list already under another key.
+local E, H, O, S, G, W, C, P, B, X = 'Entertainment', 'Homes', 'Offices', 'Shops and services', 'Garages and workshops',
+    'Warehouses and factories', 'Crime', 'Police and government', 'Bases and tunnels', 'Heist places'
+
+StudioInteriorKinds = {
+    -- fun
+    GetDiamondArcadeObject = { E, 'Arcade', 'Arcade machines, a prize counter and painted walls. Ready to use as an arcade.', 'Diamond Arcade', 'games gaming machines play' },
+    GetDiamondArcadeBasementObject = { B, 'Big concrete basement', 'A huge raw basement with a walkway. Good for planning a job or a hidden workshop.', 'Arcade basement', 'arcade hideout heist' },
+    GetDiamondCasinoObject = { E, 'Casino', 'A full casino floor with tables and slots.', 'Diamond Casino', 'gambling slots poker cards' },
+    GetAfterHoursNightclubsObject = { E, 'Nightclub', 'Dance floor, DJ booth, bar and an office. Good for a club or a front for a gang.', 'Nightclub', 'club bar dance dj party' },
+    GetCayoPericoNightclub = { E, 'Underground music club', 'A dark club with a bar and a DJ stage.', 'The Music Locker', 'nightclub bar dance dj party music locker' },
+    gi_v_rockclub = { E, 'Rock bar with a stage', 'Tequi-la-la. A bar with a small stage for live music.', 'Tequi-la-la', 'club music band concert drinks' },
+    gi_v_comedy_2 = { E, 'Comedy club', 'Split Sides. A stage with a curtain, tables and a bar. Good for shows and open mic.', 'Split Sides comedy club, West Vinewood', 'bar stage theater show' },
+    gi_v_comedy_1 = { E, 'Comedy club, second copy', 'The same comedy club again, for a second business.', 'Split Sides comedy club, Underground', 'bar stage theater show' },
+    gi_v_cinema_1 = { E, 'Movie theater 1', 'Rows of seats and a big screen. Nobody can sit in the seats yet.', 'Cinema, Textile City', 'cinema film theatre' },
+    gi_v_cinema_2 = { E, 'Movie theater 2', 'Rows of seats and a big screen. Nobody can sit in the seats yet.', 'Cinema, Downtown Vinewood', 'cinema film theatre' },
+    gi_v_cinema_3 = { E, 'Movie theater 3', 'Rows of seats and a big screen. Nobody can sit in the seats yet.', 'Cinema, Morningwood', 'cinema film theatre' },
+    gi_v_stadium = { E, 'Stadium lobby', 'The arena hallway with food stands and rows of chairs. Good for events.', 'Maze Bank Arena', 'arena sports fight concert' },
+    gi_xs_arena_vip = { E, 'VIP lounge and bar', 'A bright lounge with a long bar and steps down to a dance floor.', 'Arena VIP box', 'arena club party' },
+    GetMpSecurityStudioObject = { E, 'Recording studio', 'Lounge, mixing desk and booths. Good for a music business.', 'Recording studio', 'music record label rap' },
+    -- homes
+    GetDiamondPenthouseObject = { H, 'Luxury penthouse', 'The biggest, most expensive apartment.', 'Diamond Penthouse', 'casino rich apartment' },
+    GetExecApartment1Object = { H, 'Penthouse 1', 'A top floor apartment with a choice of styles.', 'Eclipse penthouse 3', 'apartment rich' },
+    GetExecApartment2Object = { H, 'Penthouse 2', 'A top floor apartment with a choice of styles.', 'Eclipse penthouse 2', 'apartment rich' },
+    GetExecApartment3Object = { H, 'Penthouse 3', 'A top floor apartment with a choice of styles.', 'Eclipse penthouse 1', 'apartment rich' },
+    GetHLApartment1Object = { H, 'Modern apartment 1', 'A furnished high-rise apartment.', 'Modern apartment, Del Perro Heights', 'flat condo' },
+    GetHLApartment2Object = { H, 'Modern apartment 2', 'A furnished high-rise apartment.', 'Modern apartment, Richards Majestic', 'flat condo' },
+    GetHLApartment3Object = { H, 'Modern apartment 3', 'A furnished high-rise apartment.', 'Modern apartment, Tinsel Towers 2', 'flat condo' },
+    GetHLApartment4Object = { H, 'Modern apartment 4', 'A furnished high-rise apartment.', 'Modern apartment, Eclipse Towers', 'flat condo' },
+    GetHLApartment5Object = { H, 'Modern apartment 5', 'A furnished high-rise apartment.', 'Modern apartment, 4 Integrity Way', 'flat condo' },
+    GetHLApartment6Object = { H, 'Modern apartment 6', 'A furnished high-rise apartment.', 'Modern apartment, Tinsel Towers 1', 'flat condo' },
+    GetGTAOApartmentHi1Object = { H, 'Expensive apartment 1', 'A big furnished apartment with a view.', 'High-end apartment, 4 Integrity Way 1', 'flat condo' },
+    GetGTAOApartmentHi2Object = { H, 'Expensive apartment 2', 'A big furnished apartment with a view.', 'High-end apartment, Del Perro Heights 1', 'flat condo' },
+    GetGTAOHouseHi1Object = { H, 'Hillside house 1', 'A nice furnished family house.', 'Stilt house B, 3655 Wild Oats', 'stilt home' },
+    GetGTAOHouseHi2Object = { H, 'Hillside house 2', 'A nice furnished family house.', 'Stilt house B, 2044 N Conker', 'stilt home' },
+    GetGTAOHouseHi3Object = { H, 'Hillside house 3', 'A nice furnished family house.', 'Stilt house A, 2045 N Conker', 'stilt home' },
+    GetGTAOHouseHi4Object = { H, 'Hillside house 4', 'A nice furnished family house.', 'Stilt house B, 2862 Hillcrest', 'stilt home' },
+    GetGTAOHouseHi5Object = { H, 'Hillside house 5', 'A nice furnished family house.', 'Stilt house B, Hillcrest, lower', 'stilt home' },
+    GetGTAOHouseHi6Object = { H, 'Hillside house 6', 'A nice furnished family house.', 'Stilt house A, 2874 Hillcrest', 'stilt home' },
+    GetGTAOHouseHi7Object = { H, 'Hillside house 7', 'A nice furnished family house.', 'Stilt house A, 2677 Whispymound', 'stilt home' },
+    GetGTAOHouseHi8Object = { H, 'Hillside house 8', 'A nice furnished family house.', 'Stilt house A, 2133 Mad Wayne Thunder', 'stilt home' },
+    gi_apa_v_mp_stilts_a_4 = { H, 'Hillside house 9', 'A nice furnished family house.', 'Stilt house A, Hillcrest Ridge', 'stilt home' },
+    GetGTAOHouseMid1Object = { H, 'Average apartment 1', 'A plain furnished apartment for normal people.', 'Mid-range apartment 1', 'flat' },
+    gi_v_apart_midspaz_2 = { H, 'Average apartment 2', 'A plain furnished apartment for normal people.', 'Mid-range apartment 2', 'flat' },
+    GetGTAOHouseLow1Object = { H, 'Cheap studio apartment 1', 'One small furnished room. A starter home.', 'Studio apartment 1', 'flat low poor' },
+    gi_v_studio_lo_2 = { H, 'Cheap studio apartment 2', 'One small furnished room. A starter home.', 'Studio apartment 2', 'flat low poor' },
+    gi_v_motel_mp = { H, 'Motel room', 'One room with a bed and a bathroom. Good for a motel or a starter home.', 'Motel room', 'hotel cheap' },
+    gi_m25_1_int_tycoon_studio_mid = { H, 'Empty apartment, clean', 'An empty flat with a kitchen. You furnish it.', 'Money Fronts studio, mid', 'unfurnished flat' },
+    gi_m25_1_int_tycoon_studio_lo = { H, 'Empty apartment, run down', 'A small, worn, empty flat. You furnish it. Good for a trap house.', 'Money Fronts studio, small', 'unfurnished flat cheap' },
+    GetMansion1 = { H, 'Mansion 1', 'A huge furnished mansion. Good for a boss.', 'Mansion, Vinewood Residence', 'rich villa' },
+    GetMansion2 = { H, 'Mansion 2', 'A huge furnished mansion. Good for a boss.', 'Mansion, Richman Villa', 'rich villa' },
+    GetMansion3 = { H, 'Mansion 3', 'A huge furnished mansion. Good for a boss.', 'Mansion, Tongva Estate', 'rich villa' },
+    GetMansionBasement1 = { H, 'Mansion 1, basement', 'The floor under mansion 1.', 'Mansion basement, Vinewood Residence', 'rich villa' },
+    GetMansionBasement2 = { H, 'Mansion 2, basement', 'The floor under mansion 2.', 'Mansion basement, Richman Villa', 'rich villa' },
+    GetMansionBasement3 = { H, 'Mansion 3, basement', 'The floor under mansion 3.', 'Mansion basement, Tongva Estate', 'rich villa' },
+    GetMichaelObject = { H, 'Michael\'s house', 'A rich family house, furnished.', 'Michael\'s house', 'story mansion' },
+    GetFranklinObject = { H, 'Franklin\'s house', 'A modern house in the hills.', 'Franklin\'s house', 'story mansion' },
+    GetFranklinAuntObject = { H, 'Small family house', 'Franklin\'s aunt\'s house. A small lived-in city house.', 'Franklin\'s aunt\'s house', 'story hood' },
+    GetFloydObject = { H, 'Beach apartment', 'Floyd\'s apartment. Small and furnished.', 'Floyd\'s apartment', 'story flat' },
+    GetTrevorsTrailerObject = { H, 'Trailer', 'Trevor\'s trailer. Dirty and small.', 'Trevor\'s trailer', 'story mobile home cheap' },
+    gi_ch3_01_trlr_int = { H, 'Desert trailer', 'A small lived-in trailer.', 'Wind farm trailer', 'mobile home cheap' },
+    gi_v_lesters = { H, 'Hacker\'s house', 'Lester\'s house. Small, messy, full of computers.', 'Lester\'s house', 'story computer' },
+    gi_v_janitor = { H, 'Tiny cheap apartment', 'The janitor\'s apartment. One small worn room.', 'Janitor\'s apartment', 'story flat poor' },
+    gi_v_farmhouse = { H, 'Farmhouse', 'An old furnished farm house.', 'O\'Neil farmhouse', 'story country' },
+    gi_v_ranch = { H, 'Ranch house', 'A rich ranch house. Good for a cartel boss.', 'Madrazo ranch', 'story mansion' },
+    gi_v_refit = { H, 'House being rebuilt', 'A house with building work going on.', 'Rockford Hills refit house', 'story construction' },
+    -- offices
+    GetFinanceOffice1Object = { O, 'Skyscraper office 1', 'A rich company office high up, with a choice of styles.', 'CEO office, Arcadius', 'ceo business company boss' },
+    GetFinanceOffice2Object = { O, 'Skyscraper office 2', 'A rich company office high up, with a choice of styles.', 'CEO office, Maze Bank Tower', 'ceo business company boss' },
+    GetFinanceOffice3Object = { O, 'Skyscraper office 3', 'A rich company office high up, with a choice of styles.', 'CEO office, Lom Bank', 'ceo business company boss' },
+    GetFinanceOffice4Object = { O, 'Skyscraper office 4', 'A rich company office high up, with a choice of styles.', 'CEO office, Maze Bank West', 'ceo business company boss' },
+    GetMpSecurityOffice1Object = { O, 'Security company office 1', 'A big office on several floors. Good for a security firm or private eye.', 'Agency office, Hawick', 'agency detective business' },
+    GetMpSecurityOffice2Object = { O, 'Security company office 2', 'A big office on several floors. Good for a security firm or private eye.', 'Agency office, Rockford Hills', 'agency detective business' },
+    GetMpSecurityOffice3Object = { O, 'Security company office 3', 'A big office on several floors. Good for a security firm or private eye.', 'Agency office, Little Seoul', 'agency detective business' },
+    GetMpSecurityOffice4Object = { O, 'Security company office 4', 'A big office on several floors. Good for a security firm or private eye.', 'Agency office, Vespucci Canals', 'agency detective business' },
+    GetSummerOfficeObject = { O, 'Bail bonds office', 'Work room with shelves and boxes. Good for bail bonds or bounty hunters.', 'Bail office', 'bounty job' },
+    GetAgentsOffice = { O, 'Airfield office', 'A small office with a desk, a couch and storage.', 'McKenzie hangar office', 'hangar pilot' },
+    GetMoneyOffice = { O, 'Back office with a desk', 'A small office with a couch and shelves. Good behind a weed shop.', 'Smoke on the Water office', 'weed dispensary manager' },
+    GetMoneyConstruction = { O, 'Construction office', 'The office of a building company. No picture yet, look first.', nil, 'builder job' },
+    gi_v_dockcontrol = { O, 'Docks office', 'A worn office over the docks. Good for dock work or smuggling.', 'Docks control office', 'port harbor job' },
+    gi_v_faceoffice = { O, 'Tech company office', 'Lifeinvader. A colorful front desk and work floor.', 'Lifeinvader office', 'computer business' },
+    gi_v_psycheoffice = { O, 'Therapist\'s office', 'A calm office for talks. Good for a therapist, doctor or lawyer.', 'Dr Friedlander\'s office', 'doctor lawyer' },
+    gi_v_58_sol_office = { O, 'Movie producer\'s office', 'A classic film boss office.', 'Solomon\'s office', 'film lawyer' },
+    gi_v_epsilonism = { O, 'Church office', 'The Epsilon center. A white hall with a stairway. Good for a cult or church.', 'Epsilon Center', 'cult religion' },
+    -- shops
+    GetMoneyCarwash = { S, 'Car wash', 'A car wash you can drive into. Good for a job or to hide money.', 'Car wash', 'job laundering' },
+    GetKortzWorkshop = { S, 'Art studio', 'An artist\'s work room with tables and crates.', 'Kortz art studio', 'gallery paint forger' },
+    GetKortzExhibition = { S, 'Museum', 'A big clean gallery on two floors. Good for a museum or a heist.', 'Kortz exhibition', 'gallery art show' },
+    GetKortzBasement = { X, 'Museum basement', 'A huge dark storage floor under the museum.', 'Kortz exhibition basement', 'gallery art heist' },
+    -- garages
+    GetDrugWarsGarageObject = { G, 'Show garage, very big', 'A bright multi-floor garage for a big car collection.', 'Eclipse Blvd garage', 'parking cars' },
+    GetImportCEOGarage1Object = { G, 'High-rise garage 1', 'A clean display garage for a car collection.', 'CEO garage, Arcadius 1', 'parking cars ceo' },
+    GetImportCEOGarage2Object = { G, 'High-rise garage 2', 'A clean display garage for a car collection.', 'CEO garage, Maze Bank Tower 1', 'parking cars ceo' },
+    GetImportCEOGarage3Object = { G, 'High-rise garage 3', 'A clean display garage for a car collection.', 'CEO garage, Lom Bank 1', 'parking cars ceo' },
+    GetImportCEOGarage4Object = { G, 'High-rise garage 4', 'A clean display garage for a car collection.', 'CEO garage, Maze Bank West 1', 'parking cars ceo' },
+    GetMpSecurityGarageObject = { G, 'Security company garage', 'A garage for company cars.', 'Agency garage', 'parking cars agency' },
+    GetTunerGarageObject = { G, 'Mechanic shop', 'A real working shop with tools and lifts. Good for a mechanic or tuner job.', 'Tuner garage', 'auto repair tuning cars' },
+    GetTunerMeetupObject = { G, 'Car meet hall', 'A huge underground hall. Good for car meets, shows and races.', 'LS Car Meet 1', 'racing tuner event' },
+    GetMercenariesClubObject = { G, 'Car club hall', 'A big clean hall for cars.', 'Vinewood Car Club', 'dealer showroom storage' },
+    GetSmugglerHangarObject = { G, 'Aircraft hangar', 'A huge hangar for planes and helicopters.', 'Smuggler hangar', 'plane airport smuggling' },
+    GetChopShopSalvageObject = { G, 'Tow yard and workshop', 'A messy workshop with a car lift. Good for towing, salvage or a chop shop.', 'Salvage yard', 'mechanic scrap job' },
+    GetKortzLoadingBay = { G, 'Museum loading bay', 'A bay where trucks unload.', 'Kortz loading bay', 'truck delivery' },
+    gi_vw_dlc_casino_garage = { G, 'Casino garage', 'A garage for the casino.', 'Casino garage', 'parking cars' },
+    gi_ch_dlc_casino_loading = { G, 'Casino loading bay', 'A bay where trucks unload.', 'Casino loading bay', 'truck delivery heist' },
+    gi_imp_imptexp_mod_int_01_1 = { G, 'Small custom shop 1', 'A clean shop for working on one car.', 'CEO mod shop, Arcadius', 'mechanic mod tuning' },
+    gi_imp_imptexp_mod_int_01_2 = { G, 'Small custom shop 2', 'A clean shop for working on one car.', 'CEO mod shop, Maze Bank Tower', 'mechanic mod tuning' },
+    gi_imp_imptexp_mod_int_01_3 = { G, 'Small custom shop 3', 'A clean shop for working on one car.', 'CEO mod shop, Terminal', 'mechanic mod tuning' },
+    gi_imp_imptexp_mod_int_01_4 = { G, 'Small custom shop 4', 'A clean shop for working on one car.', 'CEO mod shop, Lom Bank', 'mechanic mod tuning' },
+    gi_imp_imptexp_mod_int_01_5 = { G, 'Small custom shop 5', 'A clean shop for working on one car.', 'CEO mod shop, Maze Bank West', 'mechanic mod tuning' },
+    gi_xs_x18_int_mod = { G, 'Heavy workshop 1', 'A big rough workshop for building race and battle cars.', 'Arena workshop, lower', 'arena mechanic mod' },
+    gi_xs_x18_int_mod2 = { G, 'Heavy workshop 2', 'A big rough workshop for building race and battle cars.', 'Arena workshop, upper', 'arena mechanic mod' },
+    gi_v_lockup = { G, 'Lock-up garage', 'A plain city lock-up. Good for hiding a car.', 'Lock-up garage', 'storage stash' },
+    gi_vb_33_garage = { G, 'Beach garage', 'A small plain garage.', 'Vespucci garage', 'storage stash' },
+    gi_v_michael_garage = { G, 'House garage', 'Michael\'s garage. Fits a family house.', 'Michael\'s garage', 'home story' },
+    gi_v_garages = { G, 'Small home garage', 'Room for a car or two.', 'Small garage', 'parking' },
+    gi_v_garagem_1 = { G, 'Medium home garage 1', 'Room for a few cars.', 'Mid garage 1', 'parking' },
+    gi_v_garagem_2 = { G, 'Medium home garage 2', 'Room for a few cars.', 'Mid garage 2', 'parking' },
+    gi_v_garagem_sp = { G, 'Medium home garage 3', 'Room for a few cars.', 'Mid garage, story version', 'parking' },
+    gi_m25_2_int_mansion_garage_1 = { G, 'Mansion garage 1', 'A huge white and concrete garage for a big collection.', 'Mansion garage, Richman Villa 2', 'parking rich cars' },
+    gi_m25_2_int_mansion_garage_2 = { G, 'Mansion garage 2', 'A huge white and concrete garage for a big collection.', 'Mansion garage, Richman Villa 1', 'parking rich cars' },
+    gi_m25_2_int_mansion_garage_3 = { G, 'Mansion garage 3', 'A huge white and concrete garage for a big collection.', 'Mansion garage, Tongva Estate', 'parking rich cars tongva' },
+    gi_m25_2_int_mansion_garage_4 = { G, 'Mansion garage 4', 'A huge white and concrete garage for a big collection.', 'Mansion garage, Vinewood Residence', 'parking rich cars' },
+    gi_m24_2_int_hacker_garage = { G, 'Factory garage', 'The garage of the clothing factory.', 'Garment factory garage', 'parking hideout' },
+    gi_m23_1_dlc_int_01_m23_1 = { B, 'Inside a cargo plane', 'The hold of a big military plane, with red work benches.', 'Mercenaries hangar', 'aircraft airplane' },
+    -- warehouses
+    GetImportVehicleWarehouseObject = { W, 'Car warehouse', 'A big warehouse for storing cars. Good for car theft or a dealer.', 'Vehicle warehouse, lower', 'vehicle stolen storage' },
+    GetCriminalEnterpriseVehicleWarehouseObject = { W, 'Empty warehouse, cars fit', 'A clean empty metal warehouse with a roller door.', 'Vehicle warehouse, Enterprises', 'storage delivery job' },
+    GetCriminalEnterpriseWarehouseObject = { W, 'Empty storage room, two floors', 'A clean empty white room with stairs.', 'Warehouse, Enterprises', 'storage basement' },
+    gi_reh_dlc_int_03_sum2 = false,
+    gi_reh_dlc_int_04_sum2 = false,
+    gi_ex_int_warehouse_l_dlc = { W, 'Large cargo warehouse', 'Tall racks for boxes. Good for deliveries or stolen goods.', 'Cargo warehouse, large', 'storage crates' },
+    gi_ex_int_warehouse_m_dlc = { W, 'Medium cargo warehouse', 'Racks for boxes. Good for deliveries or stolen goods.', 'Cargo warehouse, medium', 'storage crates' },
+    gi_po1_08_warehouseint1 = { W, 'Docks warehouse 1', 'A big worn warehouse at the port.', 'Docks warehouse 1', 'storage port harbor' },
+    gi_po1_08_warehouseint2 = { W, 'Docks warehouse 2', 'A big worn warehouse at the port.', 'Docks warehouse 2', 'storage port harbor' },
+    gi_m23_2_dlc_int_warehouse2_1 = { W, 'Salvage warehouse 1', 'A rough warehouse a car can drive into.', 'Salvage warehouse 2', 'scrap storage' },
+    gi_m23_2_dlc_int_warehouse2_2 = { W, 'Salvage warehouse 2', 'A rough warehouse a car can drive into.', 'Salvage warehouse 1', 'scrap storage' },
+    GetAgentsFactory = { W, 'Clothing factory basement', 'Brick basement with boxes and room to work.', 'Garment factory basement', 'garment textile hideout' },
+    GetLesterFactoryObject = { W, 'Old clothing factory', 'Lester\'s factory. A worn brick entrance and stairs up to the work floor.', 'Lester\'s garment factory', 'garment textile sweatshop' },
+    gi_v_sweat = false,
+    gi_v_abattoir = { W, 'Slaughterhouse', 'A meat plant. Good for a butcher job or something dark.', 'Slaughterhouse', 'meat butcher job' },
+    gi_v_foundry = { W, 'Metal foundry', 'Heavy industry with hot metal. Good for a factory job.', 'Foundry', 'steel smelter job' },
+    gi_v_recycle = { W, 'Recycling plant', 'A plant for sorting trash. Good for a recycling job.', 'Recycling plant', 'garbage trash job' },
+    gi_v_factory1 = { W, 'Chicken factory 1', 'Part of the chicken plant. Good for a food job.', 'Paleto chicken factory 1', 'meat food job paleto' },
+    gi_v_factory2 = { W, 'Chicken factory 2', 'Part of the chicken plant. Good for a food job.', 'Paleto chicken factory 2', 'meat food job paleto' },
+    gi_v_factory3 = { W, 'Chicken factory 3', 'Part of the chicken plant. Good for a food job.', 'Paleto chicken factory 3', 'meat food job paleto' },
+    gi_v_factory4 = { W, 'Chicken factory 4', 'Part of the chicken plant. Good for a food job.', 'Paleto chicken factory 4', 'meat food job paleto' },
+    -- crime
+    GetBikerClubhouse1Object = { C, 'Biker clubhouse 1', 'A bar, a pool table and a bike shop. Good for a biker gang.', 'Biker clubhouse 1', 'mc gang hangout bar' },
+    GetBikerClubhouse2Object = { C, 'Biker clubhouse 2', 'A bigger clubhouse with a bar. Good for a biker gang.', 'Biker clubhouse 2', 'mc gang hangout bar' },
+    GetBikerCocaineObject = { C, 'Cocaine lab', 'Tables and gear for making cocaine.', 'Cocaine lockup', 'drugs coke' },
+    GetBikerMethLabObject = { C, 'Meth lab', 'Tanks and gear for making meth.', 'Meth lab, biker', 'drugs' },
+    GetTunerMethLabObject = { C, 'Small meth lab', 'A small rough meth lab.', 'Meth lab, tuner 1', 'drugs' },
+    GetDrugWarsLabObject = { C, 'Acid lab', 'A tiny lab, the inside of a truck. Good for LSD.', 'Acid lab', 'drugs lsd truck' },
+    GetBikerWeedFarmObject = { C, 'Weed farm', 'Rooms for growing weed.', 'Weed farm, biker', 'drugs marijuana grow' },
+    gi_sf_dlc_warehouse_sec = { C, 'Weed drying room', 'A dirty warehouse for drying weed.', 'Weed drying warehouse', 'drugs marijuana' },
+    GetBikerCounterfeitObject = { C, 'Fake money factory', 'Printing machines for fake cash.', 'Counterfeit cash factory', 'counterfeit print' },
+    gi_m23_2_int_counterfeit_1 = { C, 'Fake money den 1', 'A hideout for printing fake cash.', nil, 'counterfeit print' },
+    gi_m23_2_int_counterfeit_2 = { C, 'Fake money den 2', 'A hideout for printing fake cash.', nil, 'counterfeit print' },
+    gi_m23_2_int_counterfeit_3 = { C, 'Fake money den 3', 'A hideout for printing fake cash.', nil, 'counterfeit print' },
+    gi_m23_2_int_counterfeit_4 = { C, 'Fake money den 4', 'A hideout for printing fake cash.', nil, 'counterfeit print' },
+    GetBikerDocumentForgeryObject = { C, 'Fake ID office', 'Desks and printers for fake papers.', 'Document forgery', 'forger passport' },
+    GetDrugWarsFreakshopObject = { C, 'Graffiti warehouse hideout', 'A dark warehouse with painted walls. Good for a crew.', 'Freakshop', 'gang hangout' },
+    GetChopShopCartelGarageObject = { C, 'Cartel hideout', 'A plain locker area and garage. Good for a cartel or crew.', 'Cartel garage', 'gang stash garage' },
+    gi_v_chopshop = { C, 'Chop shop', 'A small garage for stripping stolen cars.', 'Strawberry chop shop', 'stolen cars mechanic' },
+    gi_v_torture = { C, 'Interrogation warehouse', 'An empty dirty warehouse with a chair. Good for kidnappings.', 'Torture warehouse', 'torture hostage' },
+    -- the law
+    gi_v_fib01 = { P, 'FBI office, floor 1', 'Agents\' office floor.', 'FIB floor 1', 'fib police federal' },
+    gi_v_fib02 = { P, 'FBI office, floor 2', 'Agents\' office floor.', 'FIB floor 2', 'fib police federal' },
+    gi_v_fib03 = { P, 'FBI office, floor 3', 'Agents\' office floor.', 'FIB floor 3', 'fib police federal' },
+    gi_v_fib04 = { P, 'FBI office, small room', 'A small part of the office tower.', 'FIB floor 4', 'fib police federal' },
+    gi_v_cia = { P, 'Spy agency office', 'An office high up. Good for government agents.', 'IAA offices', 'iaa cia federal' },
+    GetChopShopLifeguardObject = { P, 'Lifeguard station', 'The lifeguards\' place at the beach. No picture yet, look first.', nil, 'beach rescue ems job' },
+    gi_v_coroner = { P, 'Morgue', 'The coroner\'s building with stairs and halls. Good for the medical examiner.', 'Coroner', 'dead body hospital' },
+    gi_v_tower = { P, 'Military control tower', 'The top of an air control tower.', 'Zancudo control tower', 'army airport' },
+    gi_v_lab = { P, 'Research lab', 'A big science lab. Good for a heist or science work.', 'Humane Labs', 'science chemical' },
+    gi_v_finalebank = { X, 'Gold vault', 'The big bank vault and its parking level. Good for a heist.', 'Union Depository vault', 'bank money heist robbery' },
+    gi_ch_dlc_casino_vault = { X, 'Casino vault', 'The vault under the casino. Good for a heist.', 'Casino vault', 'bank money heist robbery' },
+    gi_m23_2_dlc_int_casinobase = { G, 'Numbered service garage', 'A blue and white service garage with numbered doors.', 'Casino service base', 'casino truck' },
+    gi_h4_dlc_island_vault = { X, 'Drug lord\'s vault', 'A vault under an island mansion. Good for a heist.', 'Cayo vault', 'bank money heist cartel' },
+    -- bases and tunnels
+    GetGunrunningBunkerObject = { B, 'Weapons bunker', 'A big underground bunker for making weapons.', 'Gunrunning bunker', 'guns army' },
+    GetDoomsdayFacilityObject = { B, 'Secret base with a lounge', 'A clean underground base with a lounge, a planning room and big halls.', 'Doomsday facility', 'heist military' },
+    GetMercenariesLabObject = { B, 'Secret military lab', 'White halls, windows and lab rooms.', 'Fort Zancudo lab', 'science army' },
+    GetCayoPericoSubmarine = { B, 'Submarine 1', 'The inside of a big submarine.', 'Kosatka submarine', 'boat navy' },
+    gi_xm_x17dlc_int_sub = { B, 'Submarine 2', 'The inside of a submarine, lab style.', 'Doomsday submarine', 'boat navy' },
+    gi_xm_x17dlc_int_lab = { B, 'Secret concrete base', 'Clean concrete halls and stairs.', 'Doomsday lab', 'science spy' },
+    gi_xm_x17dlc_int_silo_01 = { B, 'Missile silo 1', 'A deep missile silo.', nil, 'rocket military' },
+    gi_xm_x17dlc_int_silo_02 = { B, 'Missile silo 2', 'A deep missile silo.', nil, 'rocket military' },
+    gi_xm_x17dlc_int_01 = { B, 'Missile silo entrance', 'The way in to a silo.', nil, 'rocket military' },
+    gi_gr_grdlc_int_02 = { B, 'Command truck', 'The inside of a big trailer. Tiny.', nil, 'mobile operations trailer' },
+    GetAgentsAirstrip = { B, 'Hilltop airstrip', 'A landing strip in the hills. No picture yet, look first.', nil, 'plane runway' },
+    gi_v_winningroom = { B, 'Big dark empty hall', 'A dark concrete hall with pillars. Good for a fight club or a meet.', nil, 'parking basement' },
+    gi_ch3_08_dam_corr_milo = { B, 'Dam tunnel', 'A narrow service tunnel in the dam.', nil, 'corridor' },
+    GetKortzSewers = { B, 'Sewers', 'Wet sewer tunnels. Good for an escape or a hideout.', nil, 'tunnel underground' },
+    gi_ch_dlc_casino_heist = { X, 'Casino tunnels', 'Service tunnels under the casino. Good for a heist.', nil, 'corridor' },
+    gi_ch_dlc_casino_utility = { X, 'Casino service tunnel', 'One service tunnel. Good for a heist.', nil, 'corridor' },
+    gi_ch_dlc_casino_shaft = { X, 'Elevator shaft', 'A deep shaft. Heists only.', nil, 'casino lift' },
+    gi_ch_dlc_casino_hotel = { H, 'Hotel hallway', 'A hallway with room doors. Good for a hotel.', nil, 'casino corridor motel' },
+}
+
+---The name of a room's pictures, made the same way as DpsRoomPicture in dps_housing.
+local function picture(label)
+    return label and ('room_' .. label:lower():gsub('[^%w]+', '_'):gsub('_+$', '')):sub(1, 64) or nil
+end
+
+for _, list in ipairs({ StudioIpls or {}, StudioGameInteriors or {} }) do
+    for _, e in ipairs(list) do
+        local k = StudioInteriorKinds[e.export or e.key]
+        if k then e.group, e.label, e.about, e.pic, e.words = k[1], k[2], k[3], picture(k[4]), k[5] end
+        if k == false then e.twin = true end
+    end
+end
+
+-- One lookup over both lists (bob74 and these): key -> label, mode, crowd, hide, plain (no style parts).
+-- hide = open in the world: kept so an old room still loads, never offered for a new one.
+StudioInteriorInfo = {}
+for _, e in ipairs(StudioIpls or {}) do
+    StudioInteriorInfo[e.export] = { label = e.label, mode = e.mode or 'walk', crowd = e.crowd or false, hide = e.hide or false }
+end
+for _, e in ipairs(StudioGameInteriors) do
+    StudioInteriorInfo[e.key] = { label = e.label, mode = e.mode, crowd = e.crowd or false, hide = false, plain = true }
+end
+
+---'walk' or 'drive' for an interior key (a world place, at:..., is always walk).
+function Studio.InteriorMode(key)
+    local i = StudioInteriorInfo[key]
+    return i and i.mode or 'walk'
+end

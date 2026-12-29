@@ -52,7 +52,9 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Passcodes at the door (1.6.0).** A room or portal with a passcode shows "Enter the code" to people not on its list. The server checks the code; it is never sent to players' games. Five tries a minute.
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
-- **Drive-in interiors.** Game interiors are listed as walk-in or drive-in. At a drive-in room's door the driver takes the car inside with everyone in it.
+- **Finished places, by use.** The interiors of the game are sorted by what they are for: Entertainment, Homes, Offices, Shops and services, Garages and workshops, Warehouses and factories, Crime, Heist places, Police and government, Bases and tunnels. Each has a plain name, a picture and a line that says what is in it. All are teleports. The words are in `shared/interiorkinds.lua`.
+- **One search.** Typing in the Shells tab searches every shell and every interior at once, whatever button is on.
+- **Drive-in interiors.** The button "A car fits" shows the ones a car can enter. At such a room's door the driver takes the car inside with everyone in it.
 - All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin looks at or walks a shell from the Shells tab, the sun, the moon, the daylight and the rain are off for you only, so none of it gets into a closed room. (The look from outside is new in 1.11.1, not seen in game yet. Before that only the walk was covered.)
 
 **Vehicle photos (1.8.0)**
@@ -193,6 +195,11 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.19.0.** The interior list says what a place is and what to use it for, with a picture, in place of
+  the name of a game update. One search over shells and interiors. A new room starts with an empty search. Not seen in game yet.
+- **28 December 2026, 1.18.1.** "Go inside" in the Shells tab keeps the screen dark until the place is loaded (15 seconds at
+  most), uses the measured floors of `dps_housing` 2.29.1 and checks there is a floor. When there is none it takes the admin
+  back and says so. Before, big places could leave them hanging in the air. Not seen in game yet.
 - **28 December 2026, 1.18.0.** Pictures of homes in real buildings (MLOs): the camera looks for the rooms inside the
   outline the agent walked, on every floor, and takes up to four. An admin can also walk round and take up to four by
   hand, for a building or a game interior. The camera stays out of pits under the floor. A new try that fails keeps the
