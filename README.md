@@ -193,6 +193,8 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.17.4.** Shells tab: the line over the list keeps its width next to the buttons. Shells the photo
+  booth skipped get a "Try again" button; before, they counted as done. Not seen in game yet.
 - **28 December 2026, 1.17.3.** Interior photos: the camera no longer goes to a part of a room that has no measured
   floor at its height (it stood in the sky over the Union Depository vault). Needs `dps_housing` 2.28.3. Not seen in
   game yet.

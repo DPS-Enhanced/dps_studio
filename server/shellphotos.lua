@@ -76,7 +76,7 @@ lib.callback.register('dps-studio:shellStart', function(src, model)
         MySQL.query.await("DELETE FROM dps_studio_shellphotos WHERE model = ? AND state = 'trying'", { was })
     end
     if not valid(model) or photos[model] then return true end
-    trying[src] = model
+    trying[src], skipped[model] = model, nil   -- a skipped one gets a fresh go
     put(model, 'trying')
     return true
 end)

@@ -564,11 +564,14 @@
     if (!h && why) out += `<p>No picture: ${why === 'crashed' ? 'the game went down when the booth loaded this shell. Walking inside may crash your game.' : why === 'nofloor' ? 'the booth found no floor inside.' : why === 'empty' ? 'nothing showed in the view.' : 'the game would not load it.'}</p>`;
     return out;
   }
-  const shellNeed = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && !S.shellPics.skip[m]) : []);
+  // The shells with no pictures yet. When all have had their turn, the skipped ones, to try again after a fix.
+  const shellNew = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && !S.shellPics.skip[m]) : []);
+  const shellSkipped = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && S.shellPics.skip[m] && S.shellPics.skip[m] !== 'crashed') : []);
+  const shellNeed = () => { const fresh = shellNew(); return fresh.length ? fresh : shellSkipped(); };
   function shellButton() {
     if (!S.shellPics || !S.shellPics.base || !S.boot) return '';
     const need = shellNeed().length;
-    return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;Take photos · ${need.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every shell has photos</span>';
+    return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;${shellNew().length ? `Take photos · ${need.toLocaleString('en-US')} to go` : `Try the ${need} skipped again`}</button>` : '<span class="badge on">Every shell has photos</span>';
   }
   // The place booth (client/placebooth.lua): the game's own interiors from inside, street doors from outside.
   function placeButton() {
