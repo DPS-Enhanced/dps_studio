@@ -200,6 +200,7 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.22.0.** 898 more pieces in the Place list: every piece the real estate furniture list and the furniture store use, and props from the game's own files that were missing, among them the newest update's paintings and statues, sofas, lamps, rugs and doors. The log now tells apart props the game has not loaded and props from packs that are not running. Not seen in game yet.
 - **28 December 2026, 1.21.0.** Point and click: look at a piece to move, copy, swap or remove it. Pieces snap to floors, walls,
   ceilings and tables. Undo for your own last changes. A view that flies. First step of one decorating tool for rooms and
   homes. Not seen in game yet.
