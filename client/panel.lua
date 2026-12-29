@@ -45,7 +45,7 @@ local function show(t)
     open = true
     tab = t or tab
     focus(true)
-    nui({ action = 'open', tab = tab, here = StudioC.RoomHere(), pick = pick and { name = pick.name, label = pick.label, step = pick.step } or false,
+    nui({ action = 'open', tab = tab, here = StudioC.RoomHere(), pick = pick and { name = pick.name, label = pick.label, step = pick.step, redo = pick.redo } or false,
           previewing = pv.on and pv.model or false })
 end
 
@@ -548,6 +548,17 @@ RegisterNUICallback('roomNew', function(d, cb)
              access = Studio.CleanAccess(d.access or (d.keepDoor and StudioC.rooms[d.name] and StudioC.rooms[d.name].data.access) or nil) }
     log(('making room %s, door at %.1f, %.1f, %.1f'):format(name, entrance.x, entrance.y, entrance.z))
     cb({ ok = true, name = name })
+end)
+
+-- one step back from "where does it lead?": another name, the door stays where it was marked
+RegisterNUICallback('roomName', function(d, cb)
+    if not pick or pick.redo then return cb({ ok = false, err = 'Start a new room first' }) end
+    local okName, errName = lib.callback.await('dps-studio:nameCheck', false, d.name, d.label, false)
+    if not okName then return cb({ ok = false, err = errName }) end
+    if not pick then return cb({ ok = false, err = 'Start a new room first' }) end
+    pick.name, pick.label = Studio.CleanName(d.name), d.label
+    log(('room being made is now %s'):format(pick.name))
+    cb({ ok = true, name = pick.name })
 end)
 
 RegisterNUICallback('pickCancel', function(_, cb) pick = nil; cb({ ok = true }) end)
