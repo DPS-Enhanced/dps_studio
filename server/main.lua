@@ -482,6 +482,24 @@ lib.callback.register('dps-studio:lookStyle', function(src, name, style)
 end)
 
 -- ---------------------------------------------------------------- admin: pieces
+-- Undo: each person takes back their own last changes to pieces, one press at a time.
+local UNDO_MAX = 50
+local undo = {}   -- src -> room -> { { look, before, after, what } }
+
+local function findPiece(look, id)
+    for _, q in ipairs(look.pieces) do if q.id == id then return Studio.Copy(q) end end
+end
+
+local function remember(src, name, e)
+    undo[src] = undo[src] or {}
+    local list = undo[src][name] or {}
+    undo[src][name] = list
+    list[#list + 1] = e
+    if #list > UNDO_MAX then table.remove(list, 1) end
+end
+
+AddEventHandler('playerDropped', function() undo[source] = nil end)
+
 local LOOK_CHANGED = 'Someone switched this room to another look. Open the panel and try again.'
 
 lib.callback.register('dps-studio:piecePut', function(src, name, piece, id, lookId)
@@ -493,10 +511,19 @@ lib.callback.register('dps-studio:piecePut', function(src, name, piece, id, look
     local ok, err = Studio.ValidPiece(piece, models)
     if not ok then return false, err end
     local look = Studio.ActiveLook(room)
-    return change(src, name, id and 'move' or 'place', ('%s %s in %s / %s'):format(id and 'Moved' or 'Placed', piece.model, room.label, look.name), function()
+    local before = id and findPiece(look, id) or nil
+    local swapped = before and before.model ~= piece.model
+    local what = swapped and 'Swapped' or id and 'Moved' or 'Placed'
+    local after
+    local done, why = change(src, name, swapped and 'swap' or id and 'move' or 'place',
+        swapped and ('Swapped %s for %s in %s / %s'):format(before.model, piece.model, room.label, look.name)
+        or ('%s %s in %s / %s'):format(what, piece.model, room.label, look.name), function()
         local p, e = Studio.PutPiece(look, piece, id)
+        after = p and Studio.Copy(p)
         return p ~= nil, e
     end)
+    if done then remember(src, name, { look = look.id, before = before, after = after, what = what }) end
+    return done, why
 end)
 
 lib.callback.register('dps-studio:pieceRemove', function(src, name, id, lookId)
@@ -505,9 +532,29 @@ lib.callback.register('dps-studio:pieceRemove', function(src, name, id, lookId)
     if not room then return false, 'No room here' end
     if lookId ~= room.look then return false, LOOK_CHANGED end
     local look = Studio.ActiveLook(room)
-    return change(src, name, 'remove', ('Removed a piece from %s / %s'):format(room.label, look.name), function()
+    local before = findPiece(look, id)
+    local done, why = change(src, name, 'remove', ('Removed %s from %s / %s'):format(before and before.model or 'a piece', room.label, look.name), function()
         return Studio.RemovePiece(look, id)
     end)
+    if done then remember(src, name, { look = look.id, before = before, what = 'Removed' }) end
+    return done, why
+end)
+
+lib.callback.register('dps-studio:pieceUndo', function(src, name)
+    if not allowed(src) then return false, 'Studio is for admins' end
+    local room = rooms[name]
+    if not room then return false, 'No room here' end
+    local list = undo[src] and undo[src][name] or {}
+    local e = list[#list]
+    if not e then return false, 'Nothing to undo in this room' end
+    if e.look ~= room.look then return false, 'That change was in another look' end
+    list[#list] = nil   -- one try each: a change somebody built on never blocks the ones before it
+    local look = Studio.ActiveLook(room)
+    local model = (e.before or e.after).model
+    local done, why = change(src, name, 'undo', ('Took back: %s %s in %s / %s'):format(e.what, model, room.label, look.name), function()
+        return Studio.UndoPiece(look, e)
+    end)
+    return done, done and e.what or why
 end)
 
 -- ---------------------------------------------------------------- admin: history

@@ -248,6 +248,28 @@ function Studio.RemovePiece(look, id)
     return false, 'That piece is gone'
 end
 
+local function samePiece(a, b)
+    return a and b and a.model == b.model and a.x == b.x and a.y == b.y and a.z == b.z and a.h == b.h
+end
+
+---Takes back one change to one piece. The rest of the look stays, whoever changed it.
+---e.before = the piece as it was (nil: it was new), e.after = as it became (nil: it was removed).
+function Studio.UndoPiece(look, e)
+    local id = (e.before or e.after).id
+    local now
+    for _, q in ipairs(look.pieces) do if q.id == id then now = q break end end
+    if e.after then
+        if not samePiece(now, e.after) then return false, 'Somebody changed that piece since' end
+        if not e.before then return Studio.RemovePiece(look, id) end
+        local p, err = Studio.PutPiece(look, e.before, id)
+        return p ~= nil, err
+    end
+    if now then return false, 'That piece is already back' end
+    if #look.pieces >= Studio.MAX_PIECES then return false, ('This look is full (%d pieces)'):format(Studio.MAX_PIECES) end
+    look.pieces[#look.pieces + 1] = copyPieces({ e.before })[1]
+    return true
+end
+
 ---What every player needs to run a room: door, way out, shell and the active look's pieces.
 function Studio.PublicRoom(room)
     local look = Studio.ActiveLook(room)

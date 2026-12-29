@@ -5,11 +5,12 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors, voices and history on one panel.'
-version '1.20.0'
+version '1.21.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
     'shared/logic.lua',
+    'shared/snap.lua',
     'shared/shellmeta.lua',
     'shared/shells.lua',
     'shared/ipls.lua',
@@ -20,6 +21,7 @@ shared_scripts {
 client_scripts {
     'client/body.lua',     -- holds the admin's body and lets go of it: every screen that moves them
     'client/rooms.lua',
+    'client/view.lua',     -- walk or fly: the camera place.lua aims from
     'client/place.lua',
     'client/inspect.lua',
     'client/mark.lua',

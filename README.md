@@ -87,8 +87,12 @@ The button "Interior and street photos" in the Shells tab photographs every clos
 **Looks and furniture**
 - Every room holds saved looks (named sets of furniture), up to 12. Make a new look (blank or a copy), rename, switch or delete it.
 - Interior rooms also keep a style per look (bob74_ipl presets: default, full, empty, custom).
-- Place any library object. Follow mode puts the piece where you look. Fine tune moves it 1 cm and 1 degree (Shift: 10 cm and 15 degrees).
-- Move or remove placed pieces. A look holds up to 400 pieces.
+- Place any library object. It goes where you look and sits right: flat on the floor or a table, under the ceiling, or with its
+  back to the wall. Look at a wall below the top of the piece and it stands there, higher up and it hangs there. It stops at walls and
+  other pieces. **G** switches the snap off and on. Fine tune moves it half an inch and 1 degree (Shift: 4 inches and 15 degrees).
+- Point and click (**M** in Place). Look at a piece: click moves it, **C** copies it, **R** swaps it for another, **X** removes it.
+  **Z** takes back your own last change, up to 50 of them in each room, and never touches what somebody else did.
+  **F** flies the view, up to about 100 feet from where you stand. A look holds up to 400 pieces.
 - Hide library pieces from the Place list for every admin.
 - Practical props only (1.8.6, not seen in game yet). The groups "Other props" and "Map pieces" and every `proc_` model (ground cover the game scatters itself) are left out of the Place list, the group chips and the photo booth. A search by name still finds them, and a room that already holds one keeps it. From 1.8.7 the wild growth in "Plants and garden" is left out the same way (grass, bushes, hedges, ivy, trees, cactus, wild flowers: 349 pieces); pot plants, planters, cut flowers, Christmas trees and garden tools stay (192 pieces). The lists are at the top of `html/app.js` (`LIB_OFF_GROUPS`, `LIB_OFF_NAME`, `LIB_WILD`, `LIB_WILD_KEEP`).
 
@@ -196,6 +200,9 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.21.0.** Point and click: look at a piece to move, copy, swap or remove it. Pieces snap to floors, walls,
+  ceilings and tables. Undo for your own last changes. A view that flies. First step of one decorating tool for rooms and
+  homes. Not seen in game yet.
 - **28 December 2026, 1.20.0.** One search over props, interiors and shells, with everyday words. Props are in 30 groups by
   use with plain names. Decorate and Build are one list now, Props. Not seen in game yet.
 - **28 December 2026, 1.19.0.** The interior list says what a place is and what to use it for, with a picture, in place of
@@ -424,6 +431,9 @@ Other settings:
 | **E** at a room door | All players | Enter or leave a room (if allowed). |
 | **Backspace** | Admins | Leaves previews, placing, door picking, the photo booth and the flyover. |
 | **Tab** (placing) | Admins | Switches between follow mode and fine tune. |
+| **M**, **L** (Place tab) | Admins | Point and click in the room, or the list of its pieces. |
+| **C**, **R**, **X**, **Z**, **F** (point and click) | Admins | Copy, swap, remove, undo, fly. |
+| **G**, **F** (placing) | Admins | Snap on or off, fly. |
 | **Left click / Enter** (placing) | Admins | Saves the piece. |
 | **Delete or X** (move or remove) | Admins | Removes the piece you look at. |
 | **G** (walking a shell while making a room) | Admins | Marks the way out here. |
