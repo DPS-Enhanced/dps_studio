@@ -902,15 +902,33 @@ RegisterNUICallback('pieceRemove', function(d, cb)
     cb(call('dps-studio:pieceRemove', room, tonumber(d.id), r.data.look))
 end)
 
-RegisterNUICallback('edit', function(_, cb)
+---Point and click in the room, then the panel again. A piece to swap brings the panel up to pick the new one.
+local function edit(swap, cb)
     local name = StudioC.RoomHere()
     if not name then return cb({ ok = false, err = 'Go into a room first' }) end
+    unlight()
     leave()
     cb({ ok = true })
     CreateThread(function()
-        StudioC.Edit(name)
+        local asked = StudioC.Edit(name, swap)
         show('place')
+        if asked then nui({ action = 'swap', id = asked.id, model = asked.model }) end
     end)
+end
+
+RegisterNUICallback('edit', function(_, cb) edit(nil, cb) end)
+
+RegisterNUICallback('swapWith', function(d, cb)
+    local id = tonumber(d.id)
+    if not id or type(d.model) ~= 'string' then return cb({ ok = false, err = 'Pick a piece first' }) end
+    edit({ id = id, model = d.model }, cb)
+end)
+
+RegisterNUICallback('pieceUndo', function(_, cb)
+    local name = StudioC.RoomHere()
+    if not name then return cb({ ok = false, err = 'Go into a room first' }) end
+    local ok, what = lib.callback.await('dps-studio:pieceUndo', false, name)
+    cb({ ok = ok and true or false, err = not ok and what or nil, what = ok and what or nil })
 end)
 
 -- ---------------------------------------------------------------- NUI: shells

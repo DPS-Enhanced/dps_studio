@@ -486,5 +486,90 @@ do
     check('door finder: the one the size of a door, of its own material, comes out higher', #two == 2 and two[1].score > two[2].score)
 end
 
+-- where a piece sits: a room of plain walls, 10 x 10 and 3 high, with a table in it
+do
+    dofile('shared/snap.lua')
+    local boxes = { { -5, -5, -1, 5, 5, 0 }, { -5, -5, 3, 5, 5, 4 }, { -6, -5, 0, -5, 5, 3 }, { 5, -5, 0, 6, 5, 3 }, { -5, 5, 0, 5, 6, 3 }, { -5, -6, 0, 5, -5, 3 },
+                    { 1, 1, 0, 2, 2, 0.8 } }
+    local function cast(a, b)   -- a straight line against boxes
+        local A, D = { a.x, a.y, a.z }, { b.x - a.x, b.y - a.y, b.z - a.z }
+        local best, bn
+        for _, q in ipairs(boxes) do
+            local t0, t1, axis, sign = 0, 1, nil, 0
+            for i = 1, 3 do
+                local lo, hi = q[i], q[i + 3]
+                if math.abs(D[i]) < 1e-9 then if A[i] < lo or A[i] > hi then t0 = 2 end
+                else
+                    local u, v, s = (lo - A[i]) / D[i], (hi - A[i]) / D[i], -1
+                    if u > v then u, v, s = v, u, 1 end
+                    if u > t0 then t0, axis, sign = u, i, s end
+                    t1 = math.min(t1, v)
+                end
+            end
+            if t0 <= t1 and axis and (not best or t0 < best) then best, bn = t0, { x = axis == 1 and sign or 0, y = axis == 2 and sign or 0, z = axis == 3 and sign or 0 } end
+        end
+        if best then return { x = a.x + D[1] * best, y = a.y + D[2] * best, z = a.z + D[3] * best }, bn end
+    end
+    local near = function(a, b) return math.abs(a - b) < 0.01 end
+    local up, down, west = { x = 0, y = 0, z = 1 }, { x = 0, y = 0, z = -1 }, { x = 1, y = 0, z = 0 }
+    -- a couch 2 wide, 1 deep, 0.9 high, its origin in the middle of the box
+    local cmn, cmx = { x = -1, y = -0.5, z = -0.45 }, { x = 1, y = 0.5, z = 0.45 }
+    local s = Snap.At({ x = 0, y = 0, z = 0 }, up, 0, cmn, cmx, cast)
+    check('snap: on the floor', s.on == 'floor' and near(s.z, 0.45) and near(s.x, 0) and near(s.y, 0))
+    s = Snap.At({ x = -4.3, y = 0, z = 0 }, up, 0, cmn, cmx, cast)
+    check('snap: never through the wall', near(s.x, -4))
+    s = Snap.At({ x = -3.95, y = 0, z = 0 }, up, 0, cmn, cmx, cast)
+    check('snap: almost at the wall goes flush', near(s.x, -4))
+    s = Snap.At({ x = -3.5, y = 0, z = 0 }, up, 0, cmn, cmx, cast)
+    check('snap: well away from the wall stays put', near(s.x, -3.5))
+    local wh = Snap.WallHeading(west)
+    s = Snap.At({ x = -5, y = 1, z = 0.5 }, west, wh, cmn, cmx, cast)
+    check('snap: low on a wall it stands with its back to it', s.on == 'stand' and near(s.z, 0.45) and near(s.x, -4.5) and near(s.y, 1))
+    local f = math.rad(wh)
+    check('snap: its front faces the room', near(math.sin(f), 1) and near(-math.cos(f), 0))
+    for _, q in ipairs({ { 'north', { x = 0, y = -1, z = 0 }, { x = 0, y = 5, z = 0.3 }, 0, 4.5 }, { 'south', { x = 0, y = 1, z = 0 }, { x = 0, y = -5, z = 0.3 }, 0, -4.5 }, { 'east', { x = -1, y = 0, z = 0 }, { x = 5, y = 0, z = 0.3 }, 4.5, 0 } }) do
+        s = Snap.At(q[3], q[2], Snap.WallHeading(q[2]), cmn, cmx, cast)
+        check('snap: flush on the ' .. q[1] .. ' wall', near(s.x, q[4]) and near(s.y, q[5]))
+    end
+    local pmn, pmx = { x = -0.4, y = -0.03, z = -0.3 }, { x = 0.4, y = 0.03, z = 0.3 }
+    s = Snap.At({ x = -5, y = 0, z = 1.6 }, west, wh, pmn, pmx, cast)
+    check('snap: a picture high on the wall hangs', s.on == 'wall' and near(s.z, 1.6) and near(s.x, -4.97))
+    s = Snap.At({ x = 0, y = 0, z = 3 }, down, 0, { x = -0.2, y = -0.2, z = -0.6 }, { x = 0.2, y = 0.2, z = 0 }, cast)
+    check('snap: a lamp under the ceiling', s.on == 'ceiling' and near(s.z, 3))
+    s = Snap.At({ x = 1.5, y = 1.5, z = 0.8 }, up, 0, { x = -0.1, y = -0.1, z = 0 }, { x = 0.1, y = 0.1, z = 0.3 }, cast)
+    check('snap: a vase on the table', near(s.z, 0.8) and near(s.x, 1.5))
+    s = Snap.At({ x = 0.5, y = 1.5, z = 0 }, up, 0, { x = -0.6, y = -0.3, z = 0 }, { x = 0.6, y = 0.3, z = 0.5 }, cast)
+    check('snap: beside the table, not in it', near(s.x, 0.4))
+    s = Snap.At({ x = 0.5, y = 1.5, z = 0 }, up, 0, { x = -1, y = -1, z = 0 }, { x = 1, y = 1, z = 0.02 }, cast)
+    check('snap: a rug goes under the table', near(s.x, 0.5))
+    s = Snap.At({ x = 0, y = 0, z = 0 }, up, 90, { x = 0, y = 0, z = 0 }, { x = 2, y = 1, z = 1 }, cast)
+    check('snap: a model with its origin in a corner is centred where you look', near(s.x, 0.5) and near(s.y, -1))
+    s = Snap.Swap({ x = 0, y = 0, z = 0.45, h = 90 }, cmn, cmx, { x = 0, y = 0, z = 0 }, { x = 2, y = 1, z = 1 }, cast)
+    check('swap: same middle, same floor', near(s.x, 0.5) and near(s.y, -1) and near(s.z, 0))
+    s = Snap.Swap({ x = 0, y = 0, z = 3, h = 0 }, { x = -0.2, y = -0.2, z = -0.6 }, { x = 0.2, y = 0.2, z = 0 }, { x = -0.2, y = -0.2, z = -1 }, { x = 0.2, y = 0.2, z = 0 }, cast)
+    check('swap: a ceiling lamp stays on the ceiling', near(s.z, 3))
+end
+
+-- undo: one piece at a time, never over somebody else's work
+do
+    local look = { pieces = {}, nextPiece = 1 }
+    local function piece(m, x) return { model = m, x = x, y = 0, z = 0, h = 0 } end
+    local a = Studio.Copy(Studio.PutPiece(look, piece('couch', 1)))
+    local b = Studio.Copy(Studio.PutPiece(look, piece('lamp', 2)))
+    check('undo: a placed piece goes, the others stay', Studio.UndoPiece(look, { after = b }) and #look.pieces == 1 and look.pieces[1].id == a.id)
+    local moved = Studio.Copy(Studio.PutPiece(look, piece('couch', 5), a.id))
+    check('undo: a move goes back', Studio.UndoPiece(look, { before = a, after = moved }) and look.pieces[1].x == 1)
+    local swapped = Studio.Copy(Studio.PutPiece(look, piece('chair', 1), a.id))
+    check('undo: a swap goes back to the old model', Studio.UndoPiece(look, { before = a, after = swapped }) and look.pieces[1].model == 'couch')
+    Studio.RemovePiece(look, a.id)
+    check('undo: a removed piece returns with its own number', Studio.UndoPiece(look, { before = a }) and #look.pieces == 1 and look.pieces[1].id == a.id)
+    check('undo: twice does not make two', not Studio.UndoPiece(look, { before = a }) and #look.pieces == 1)
+    Studio.PutPiece(look, piece('couch', 9), a.id)
+    check('undo: somebody moved it since, so it is left alone', not Studio.UndoPiece(look, { before = a, after = moved }) and look.pieces[1].x == 9)
+    local full = { pieces = {}, nextPiece = 1 }
+    for i = 1, Studio.MAX_PIECES do Studio.PutPiece(full, piece('couch', i % 200)) end
+    check('undo: a full look takes no more', not Studio.UndoPiece(full, { before = { id = 9999, model = 'x', x = 0, y = 0, z = 0, h = 0 } }))
+end
+
 print(('%d checks, %s'):format(n, fails == 0 and 'ALL PASS' or (fails .. ' FAILED')))
 os.exit(fails == 0 and 0 or 1)

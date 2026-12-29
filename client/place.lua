@@ -1,37 +1,41 @@
--- CLIENT (admin). Placing and editing furniture in a room's active look.
--- Follow mode: the piece sits where you look. Fine tune (Tab): the piece stays put and
--- keys nudge it 1 cm / 1 degree (Shift: 10 cm / 15 degrees). The loop runs only while
--- placing or editing. Key help is drawn by the Studio NUI page (no focus).
+-- CLIENT (admin). Decorating a room's active look: look at a piece to move, copy, swap or remove it.
+-- Follow mode: the piece goes where you look and snaps to the floor, wall, ceiling or table there
+-- (shared/snap.lua). G lets it go free. Fine tune (Tab): the piece stays put and keys nudge it half
+-- an inch / 1 degree (Shift: 4 inches / 15 degrees). F flies the view (view.lua). The loops run only
+-- while placing or editing. Key help is drawn by the Studio NUI page (no focus).
 
 StudioC = StudioC or {}
 
 local K = { click = 24, enter = 191, back = 194, back2 = 177, left = 174, right = 175, up = 172, down = 173,
-            wheelUp = 241, wheelDown = 242, e = 38, q = 44, del = 178, x = 73, tab = 37, shift = 21, pgUp = 10, pgDn = 11 }
+            wheelUp = 241, wheelDown = 242, e = 38, q = 44, del = 178, x = 73, tab = 37, shift = 21, pgUp = 10, pgDn = 11,
+            c = 26, r = 45, z = 20, g = 47, f = 23 }
 local BLOCK = { 24, 25, 140, 141, 142, 14, 15, 16, 17, 37, 21, 10, 11, 44, 38, 178, 73, 191, 194, 177, 172, 173, 174, 175, 241, 242, 200,
-                199, 322 }   -- DPS 2026-10-18: 199/322 too, so Esc never opens the pause menu while placing
+                199, 322,   -- DPS 2026-10-18: 199/322 too, so Esc never opens the pause menu while placing
+                26, 45, 20, 47, 58, 23, 75, 80, 263 }
+
+local snapOn = true   -- stays as you left it until you leave the server
 
 ---Backspace, or Esc (DPS 2026-10-18): one step back.
 local function back() return IsDisabledControlJustPressed(0, 194) or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) end
 
-local function keys(title, list) SendNUIMessage({ action = 'keys', title = title, keys = list }) end
+local function keys(title, list, model) SendNUIMessage({ action = 'keys', title = title, keys = list, model = model }) end
 local function hideKeys() SendNUIMessage({ action = 'keys' }) end
 
-local function camForward()
-    local r = GetGameplayCamRot(2)
-    local x, z = math.rad(r.x), math.rad(r.z)
-    return vec3(-math.sin(z) * math.abs(math.cos(x)), math.cos(z) * math.abs(math.cos(x)), math.sin(x))
+---The first solid thing between two spots: world and objects, never people.
+local function cast(from, to, ignore)
+    local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ignore or cache.ped, 7)
+    local _, hit, pos, normal = GetShapeTestResult(ray)
+    if hit == 1 or hit == true then return pos, normal end
 end
 
 local function aim(ignore)
-    local from = GetGameplayCamCoord()
-    local to = from + camForward() * 12.0
-    local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ignore or cache.ped, 7)
-    local _, hit, pos, _, ent = GetShapeTestResult(ray)
-    return hit == 1, pos, ent
+    local from, fwd = View.Eye()
+    return cast(from, from + fwd * 12.0, ignore)
 end
 
-local function blockKeys()
+local function blockKeys(slow)
     for i = 1, #BLOCK do DisableControlAction(0, BLOCK[i], true) end
+    View.Tick(slow)
 end
 
 local function pressed(c) return IsDisabledControlJustPressed(0, c) end
@@ -40,38 +44,70 @@ local function showEnt(e)
     if e and DoesEntityExist(e) then SetEntityVisible(e, true, false); SetEntityCollision(e, true, true) end
 end
 
----Places a new piece (id nil) or moves one (id, heading, the entity being moved).
----Returns when done; the caller reopens the panel.
-function StudioC.Place(roomName, model, id, heading, movingEnt)
+-- Z opens the wheel: not while Z is undo. The panel and the inventory keys wait too.
+local function begin()
+    StudioC.SetBusy(true)
+    lib.disableRadial(true)
+end
+
+local function finish()
+    View.Land()
+    hideKeys()
+    lib.disableRadial(false)
+    StudioC.SetBusy(false)
+end
+
+---Places a new piece (id nil), moves one (id, ent) or swaps one (id, ent, another model).
+---o = { id, h, ent }. Returns true when it was saved.
+local function placing(roomName, model, o)
     local room = StudioC.rooms[roomName]
-    if not room then return lib.notify({ type = 'error', description = 'That room is gone' }) end
+    if not room then lib.notify({ type = 'error', description = 'That room is gone' }) return false end
     local hash = joaat(model)
     if not IsModelInCdimage(hash) or not pcall(lib.requestModel, hash, 15000) then
-        return lib.notify({ type = 'error', description = model .. ' did not load' })
+        lib.notify({ type = 'error', description = model .. ' did not load' })
+        return false
     end
-    StudioC.SetBusy(true)
-    if movingEnt then SetEntityVisible(movingEnt, false, false); SetEntityCollision(movingEnt, false, false) end
+    local id, ent = o.id, o.ent
+    local mn, mx = GetModelDimensions(hash)
+    local h, lift = o.h or GetEntityHeading(cache.ped), 0.0
     local ghost = CreateObjectNoOffset(hash, room.shellPos.x, room.shellPos.y, room.shellPos.z, false, false, false)
     SetEntityCollision(ghost, false, false)
     SetEntityAlpha(ghost, 200, false)
     FreezeEntityPosition(ghost, true)
     SetModelAsNoLongerNeeded(hash)
-    local mn = GetModelDimensions(hash)
-    local h, lift = heading or GetEntityHeading(cache.ped), 0.0
-    local fine, at = false, nil
-    if movingEnt and DoesEntityExist(movingEnt) then fine, at = true, GetEntityCoords(movingEnt) end
-    local startAt, startH = at, h   -- where a moved piece was, for "back to where it was"
+    local function ray(a, b) return cast(a, b, ghost) end
+
+    -- a piece that was already here stays where it is until you look somewhere else
+    local fine, at, held0 = false, nil, nil
+    local swap = false
+    if ent and DoesEntityExist(ent) then
+        at = GetEntityCoords(ent)
+        SetEntityVisible(ent, false, false)
+        SetEntityCollision(ent, false, false)
+        local old = GetEntityModel(ent)
+        if old ~= hash then
+            swap = true
+            local omn, omx = GetModelDimensions(old)
+            local s = Snap.Swap({ x = at.x, y = at.y, z = at.z, h = h }, omn, omx, mn, mx, ray)
+            at = vec3(s.x, s.y, s.z)
+        end
+        SetEntityCoordsNoOffset(ghost, at.x, at.y, at.z, false, false, false)
+        local _, look = View.Eye()
+        held0 = look
+    end
+    local startAt, startH = at, h   -- where it was, for "back to where it was"
 
     local function help()
         if fine then
-            keys('Fine tune · ' .. model, {
-                { 'Arrows', 'slide 1 cm' }, { 'Page Up / Down', 'up or down 1 cm' }, { 'Q  E  Wheel', 'turn 1°' },
-                { 'Hold Shift', '10 cm and 15° steps' }, { 'Tab', 'follow my look again' },
-                { 'Left click / Enter', 'save' }, { 'Backspace / Esc', movingEnt and 'back to where it was' or 'back to follow my look' } })
+            keys('Fine tune', {
+                { 'Arrows', 'slide half an inch' }, { 'Page Up / Down', 'up or down half an inch' }, { 'Q  E  Wheel', 'turn 1°' },
+                { 'Hold Shift', '4 inches and 15° steps' }, { 'Tab', 'follow my look again' },
+                { 'Left click / Enter', 'save' }, { 'Backspace / Esc', ent and 'back to where it was' or 'back to follow my look' } }, model)
         else
-            keys('Placing · ' .. model, {
+            keys(swap and 'Swapping in' or id and 'Moving' or 'Placing', {
                 { 'Look', 'move it' }, { 'Wheel  ← →', 'turn' }, { '↑ ↓', 'raise or lower' },
-                { 'Tab', 'fine tune' }, { 'Left click / Enter', 'put it here' }, { 'Backspace / Esc', 'cancel' } })
+                { 'G', snapOn and 'snap is on' or 'snap is off' }, { 'Tab', 'fine tune' }, { 'F', View.Flying() and 'stop flying' or 'fly' },
+                { 'Left click / Enter', 'put it here' }, { 'Backspace / Esc', 'cancel' } }, model)
         end
     end
     help()
@@ -85,22 +121,32 @@ function StudioC.Place(roomName, model, id, heading, movingEnt)
         return false
     end
 
-    if movingEnt then held[K.e] = math.huge end   -- E grabbed it; wait for release before E turns it
-    local calm = GetGameTimer() + 300             -- ignore the Enter or click that started this
-    local done = false
-    while not done do
-        blockKeys()
-        local hit
+    if ent then held[K.e] = math.huge end   -- E grabbed it; wait for release before E turns it
+    local calm = GetGameTimer() + 300       -- ignore the Enter or click that started this
+    local wall, wallTurn = nil, 0.0         -- the wall it leans on, and how far you turned it there
+    local saved = false
+    while true do
+        blockKeys(fine)
+        local hit = false
         if pressed(K.tab) then
             fine = not fine
             if fine then at = GetEntityCoords(ghost) end
             help()
+        elseif pressed(K.f) then
+            View.Fly()
+            help()
+        elseif pressed(K.g) and not fine then
+            snapOn = not snapOn
+            wall = nil
+            help()
         end
+        local turned = 0.0
         if fine then
             hit = true
             local big = IsDisabledControlPressed(0, K.shift)
-            local step, turn = big and 0.10 or 0.01, big and 15.0 or 1.0
-            local r = math.rad(GetGameplayCamRot(2).z)
+            local step, turn = big and 0.1016 or 0.0127, big and 15.0 or 1.0
+            local _, _, yaw = View.Eye()
+            local r = math.rad(yaw)
             local fwd, right = vec3(-math.sin(r), math.cos(r), 0.0), vec3(math.cos(r), math.sin(r), 0.0)
             if tap(K.up) then at = at + fwd * step end
             if tap(K.down) then at = at - fwd * step end
@@ -108,26 +154,53 @@ function StudioC.Place(roomName, model, id, heading, movingEnt)
             if tap(K.left) then at = at - right * step end
             if tap(K.pgUp) then at = at + vec3(0.0, 0.0, step) end
             if tap(K.pgDn) then at = at - vec3(0.0, 0.0, step) end
-            if tap(K.q) or pressed(K.wheelUp) then h = h + turn end
-            if tap(K.e) or pressed(K.wheelDown) then h = h - turn end
+            if tap(K.q) or pressed(K.wheelUp) then turned = turn end
+            if tap(K.e) or pressed(K.wheelDown) then turned = turned - turn end
+            h = h + turned
             -- keep it near the room: never more than 150 m from the shell
             if #(at - room.shellPos) > 150.0 then at = room.shellPos + (at - room.shellPos) * (150.0 / #(at - room.shellPos)) end
             SetEntityCoordsNoOffset(ghost, at.x, at.y, at.z, false, false, false)
         else
-            local pos
-            hit, pos = aim(ghost)
-            if hit then SetEntityCoordsNoOffset(ghost, pos.x, pos.y, pos.z - mn.z + lift, false, false, false) end
-            if IsDisabledControlPressed(0, K.left) then h = h + 2.0 end
-            if IsDisabledControlPressed(0, K.right) then h = h - 2.0 end
-            if pressed(K.wheelUp) then h = h + 15.0 end
-            if pressed(K.wheelDown) then h = h - 15.0 end
+            if IsDisabledControlPressed(0, K.left) then turned = turned + 2.0 end
+            if IsDisabledControlPressed(0, K.right) then turned = turned - 2.0 end
+            if pressed(K.wheelUp) then turned = turned + 15.0 end
+            if pressed(K.wheelDown) then turned = turned - 15.0 end
             if IsDisabledControlPressed(0, K.up) then lift = math.min(5.0, lift + 0.01) end
             if IsDisabledControlPressed(0, K.down) then lift = math.max(-5.0, lift - 0.01) end
+            h = h + turned
+            local _, look = View.Eye()
+            if held0 and (look.x * held0.x + look.y * held0.y + look.z * held0.z) > 0.9986 then   -- within 3 degrees
+                hit = true
+                SetEntityCoordsNoOffset(ghost, startAt.x, startAt.y, startAt.z + lift, false, false, false)
+            else
+                held0 = nil
+                local pos, n = aim(ghost)
+                hit = pos ~= nil
+                if hit and snapOn then
+                    if Snap.Surface(n) == 'wall' then
+                        local wh = Snap.WallHeading(n)
+                        if not wall or math.abs((wh - wall + 180.0) % 360.0 - 180.0) > 5.0 then
+                            wall, h = wh, wh + wallTurn        -- its back to this wall, as you last turned it
+                        else
+                            wallTurn = wallTurn + turned
+                        end
+                    else
+                        wall = nil
+                    end
+                    local s = Snap.At(pos, n, h, mn, mx, ray)
+                    SetEntityCoordsNoOffset(ghost, s.x, s.y, s.z + lift, false, false, false)
+                elseif hit then
+                    SetEntityCoordsNoOffset(ghost, pos.x, pos.y, pos.z - mn.z + lift, false, false, false)
+                end
+            end
         end
         h = h % 360.0
         SetEntityHeading(ghost, h)
 
-        if GetGameTimer() < calm then
+        if IsEntityDead(cache.ped) or not StudioC.rooms[roomName] then
+            showEnt(ent)
+            break
+        elseif GetGameTimer() < calm then
             -- the key that opened placing is still settling
         elseif (pressed(K.click) or pressed(K.enter)) and hit then
             -- DPS 2026-11-12: saved as an offset inside the shell, so the piece turns and moves with it
@@ -135,35 +208,43 @@ function StudioC.Place(roomName, model, id, heading, movingEnt)
             local off = Studio.ToLocal(room.at, { x = g.x, y = g.y, z = g.z, h = h })
             local ok, err = lib.callback.await('dps-studio:piecePut', false, roomName,
                 { model = model, x = off.x, y = off.y, z = off.z, h = off.h }, id, room.data.look)
-            lib.notify({ type = ok and 'success' or 'error', description = ok and (id and 'Moved' or 'Placed') or err })
-            if not ok then showEnt(movingEnt) end
-            done = true
+            lib.notify({ type = ok and 'success' or 'error', description = ok and (swap and 'Swapped' or id and 'Moved' or 'Placed') or err })
+            if not ok then showEnt(ent) end
+            saved = ok and true or false
+            break
         elseif back() then
             -- DPS 2026-10-18: one step back per press. Fine tune of a new piece -> follow my look;
             -- a moved piece -> back where it was, then cancel; following -> cancel.
-            if fine and not movingEnt then
+            if fine and not ent then
                 fine = false
                 help()
-            elseif fine and movingEnt and (#(at - startAt) > 0.001 or math.abs(h - startH) > 0.01) then
+            elseif fine and ent and (#(at - startAt) > 0.001 or math.abs(h - startH % 360.0) > 0.01) then
                 at, h = startAt, startH
                 SetEntityCoordsNoOffset(ghost, at.x, at.y, at.z, false, false, false)
                 lib.notify({ type = 'inform', description = 'Back where it was. Backspace again cancels.' })
             else
-                showEnt(movingEnt)
-                done = true
+                showEnt(ent)
+                break
             end
         end
         Wait(0)
     end
     DeleteEntity(ghost)
     hideKeys()
-    StudioC.SetBusy(false)
+    return saved
+end
+
+---One new piece from the panel, or a move of the piece picked in its list. The caller reopens the panel.
+function StudioC.Place(roomName, model, id, heading, movingEnt)
+    begin()
+    placing(roomName, model, { id = id, h = heading, ent = movingEnt })
+    finish()
 end
 
 ---The placed piece closest to the middle of the view, within 20 m. Picks by where you look,
 ---not by a ray hit, so lamps, rugs and other pieces without a solid body can be picked too.
 local function pickPiece(roomName)
-    local cam, fwd = GetGameplayCamCoord(), camForward()
+    local cam, fwd = View.Eye()
     local best, bestScore
     for ent, info in pairs(StudioC.pieceByEntity) do
         if info.name == roomName and DoesEntityExist(ent) then
@@ -186,36 +267,75 @@ local function pickPiece(roomName)
     return best, best and StudioC.pieceByEntity[best]
 end
 
----Look at a placed piece: E moves it, Delete or X removes it, Backspace ends.
-function StudioC.Edit(roomName)
-    StudioC.SetBusy(true)
-    keys('Move or remove', { { 'Look', 'at a piece, it lights up' }, { 'E', 'move it' }, { 'Delete or X', 'remove it' }, { 'Backspace', 'done' } })
-    local last
-    local function outline(e, on) if e and DoesEntityExist(e) then SetEntityDrawOutline(e, on) end end
+---Point at a placed piece: click moves it, C copies, R swaps, X removes. Z takes back your last change.
+---Goes on until Backspace. R ends it and returns { id, model }: the panel picks the new piece.
+---@param swap? table { id, model } a piece picked in the panel to stand in for piece id
+function StudioC.Edit(roomName, swap)
+    begin()
     SetEntityDrawOutlineColor(255, 122, 69, 255)
+    local last, lastModel, lastFly, asked
+    local function outline(e, on) if e and DoesEntityExist(e) then SetEntityDrawOutline(e, on) end end
+    local function help(model)
+        local list = model and { { 'Click or E', 'move and turn' }, { 'C', 'copy' }, { 'R', 'swap' }, { 'X', 'remove' } }
+            or { { 'Look', 'at a piece, it lights up' } }
+        list[#list + 1] = { 'Z', 'undo' }
+        list[#list + 1] = { 'F', View.Flying() and 'stop flying' or 'fly' }
+        list[#list + 1] = { 'Backspace', 'done' }
+        keys(not model and 'Decorate' or nil, list, model)
+        lastModel, lastFly = model or false, View.Flying()
+    end
+    local function work(model, o)   -- hand over to placing, then carry on here
+        outline(last, false)
+        last, lastModel = nil, nil
+        placing(roomName, model, o)
+        SetEntityDrawOutlineColor(255, 122, 69, 255)
+    end
+
+    if swap then
+        for ent, info in pairs(StudioC.pieceByEntity) do
+            if info.name == roomName and info.id == swap.id and DoesEntityExist(ent) then
+                work(swap.model, { id = info.id, h = GetEntityHeading(ent), ent = ent })
+                break
+            end
+        end
+    end
+
+    local calm = GetGameTimer() + 300   -- ignore the Enter or click that started this
     while true do
         blockKeys()
         DrawRect(0.5, 0.5, 0.003, 0.005, 255, 122, 69, 220)   -- a dot marks the middle of the view
         local target, info = pickPiece(roomName)
         if last ~= target then outline(last, false); outline(target, true); last = target end
-        if target and pressed(K.e) then
-            outline(target, false)
-            hideKeys()
-            StudioC.SetBusy(false)
-            return StudioC.Place(roomName, info.model, info.id, GetEntityHeading(target), target)
+        if lastModel ~= (info and info.model or false) or lastFly ~= View.Flying() then help(info and info.model) end
+        if IsEntityDead(cache.ped) or not StudioC.rooms[roomName] then
+            break
+        elseif GetGameTimer() < calm then
+            -- still settling
+        elseif target and (pressed(K.click) or pressed(K.e)) then
+            work(info.model, { id = info.id, h = GetEntityHeading(target), ent = target })
+        elseif target and pressed(K.c) then
+            work(info.model, { h = GetEntityHeading(target) })
+        elseif target and pressed(K.r) then
+            asked = { id = info.id, model = info.model }
+            break
         elseif target and (pressed(K.del) or pressed(K.x)) then
             local r = StudioC.rooms[roomName]
             local ok, err = lib.callback.await('dps-studio:pieceRemove', false, roomName, info.id, r and r.data.look)
-            lib.notify({ type = ok and 'success' or 'error', description = ok and 'Removed' or err })
+            lib.notify({ type = ok and 'success' or 'error', description = ok and 'Removed. Z brings it back.' or err })
             last = nil
+        elseif pressed(K.z) then
+            local ok, what = lib.callback.await('dps-studio:pieceUndo', false, roomName)
+            lib.notify({ type = ok and 'success' or 'inform', description = ok and ('Undone: ' .. what:lower()) or what })
+        elseif pressed(K.f) then
+            View.Fly()
         elseif back() then
             break
         end
         Wait(0)
     end
     outline(last, false)
-    hideKeys()
-    StudioC.SetBusy(false)
+    finish()
+    return asked
 end
 
 -- ---------------------------------------------------------------- place the shell

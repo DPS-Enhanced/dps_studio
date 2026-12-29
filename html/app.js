@@ -12,7 +12,7 @@
   const TABS = ['rooms', 'place', 'shells', 'inspect', 'spots', 'doors', 'portals', 'voices', 'history'];   // DPS 2026-11-12: Portals tab
   const HINTS = {
     rooms: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open &nbsp;<kbd>N</kbd> new room at my spot &nbsp;<kbd>1-9</kbd> tabs &nbsp;<kbd>Tab</kbd> buttons &nbsp;<kbd>Esc</kbd> close',
-    place: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> place or move &nbsp;<kbd>M</kbd> pieces in this room &nbsp;<kbd>Delete</kbd> remove · type to search',
+    place: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> place or move &nbsp;<kbd>M</kbd> point and click &nbsp;<kbd>L</kbd> list of pieces &nbsp;<kbd>Delete</kbd> remove · type to search',
     shells: '<kbd>↑↓</kbd> next shell &nbsp;<kbd>← →</kbd> or drag to turn &nbsp;<kbd>Page Up / Down</kbd> tilt &nbsp;wheel zoom &nbsp;<kbd>Enter</kbd> walk inside',
     inspect: 'Hold <kbd>Middle mouse</kbd> anywhere to inspect. The last 30 are kept here.',
     spots: '<kbd>Page Up</kbd> marks a spot &nbsp;<kbd>F3</kbd> captures coords &nbsp;<kbd>Enter</kbd> open · type to search',
@@ -402,11 +402,13 @@
   /* ---------- render ---------- */
   function renderHead() {
     const t = S.tab;
-    banner.hidden = !((S.pick || S.styling) && (t === 'rooms' || t === 'shells'));
+    const swapping = t === 'place' && S.swap;
+    banner.hidden = !(swapping || ((S.pick || S.styling) && (t === 'rooms' || t === 'shells')));
     // DPS 2026-10-20 (Damon): one flow for every room. Step 1 = name (the form), 2 = where it leads,
     // 3 = pick it and stand where people arrive (G), 4 = doors. Back always goes one step back.
     const stepBar = (n) => `<span class="stepbar">${[1, 2, 3, 4].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}<small>step ${n} of 4</small></span>`;
-    if (!banner.hidden && S.pick && (S.pick.step || 2) === 2) banner.innerHTML = `<div class="flowtop"><span>Making <b>${esc(S.pick.label)}</b>: where does it lead?</span>${stepBar(2)}</div>
+    if (swapping) banner.innerHTML = `<span>Swapping <b>${esc(PW.nameOf(S.swap.model))}</b>: pick the new piece. It takes the same spot.</span><button class="btn" data-a="swapCancel">Cancel</button>`;
+    else if (!banner.hidden && S.pick && (S.pick.step || 2) === 2) banner.innerHTML = `<div class="flowtop"><span>Making <b>${esc(S.pick.label)}</b>: where does it lead?</span>${stepBar(2)}</div>
       <div class="leads">
         <button class="lead" data-a="leadShell"><i class="fa-solid fa-cube"></i><b>A shell</b><small>An empty room under the map that you decorate.</small></button>
         <button class="lead" data-a="leadIpl"><i class="fa-solid fa-building"></i><b>A game interior</b><small>A finished place: arcade, club, office, lab, garage. People teleport in at the door.</small></button>
@@ -420,7 +422,7 @@
     if (t === 'rooms') h = `<span class="grow">${S.rooms.length} rooms. A room is a door, a shell and saved looks of furniture.</span><button class="btn pri" data-a="newRoom">New room at my spot <kbd>N</kbd></button>`;
     else if (t === 'place') {
       const r = roomByName(S.here);
-      h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="showPieces">Move or remove <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
+      h = (r ? `<span class="grow"><b>${esc(r.label)}</b> · look <b>${esc(r.lookName)}</b></span>${pieceMeter(r.count, r.max)}<button class="btn" data-a="pieceUndo">Undo</button><button class="btn pri" data-a="pointClick">Point and click <kbd>M</kbd></button>` : '<span class="grow">Place</span>') + hiddenButton() + carButton() + pedButton() + boothButton();
     } else if (t === 'shells') h = S.shellSrc === 'ipls'
       ? `<span class="grow">${(S.ipls || []).length} finished places. All are teleports: people press E at a door on the street. Each serves one room.</span>`
       : `<span class="grow">${S.boot ? S.boot.shells.length : 0} shells from the housing list. The one you pick floats in the sky so open shells show from every side.</span>` + doorButton() + checkButton() + placeButton() + shellButton();
@@ -992,7 +994,10 @@
         if (!await confirmBox('Remove room', `${it.label} goes away for everyone. It stays in History and can be put back.`, 'Remove')) return;
         post('roomDelete', { name: it.name }).then((r) => { if (result(r, 'Removed')) load(); }); return;
       }
-      case 'edit': case 'showPieces': setSrc('pieces'); return;
+      case 'edit': case 'showPieces': S.swap = null; setSrc('pieces'); return;
+      case 'pointClick': S.swap = null; post('edit').then((r) => result(r)); return;
+      case 'pieceUndo': post('pieceUndo').then((r) => { if (result(r, r && r.ok ? 'Undone: ' + String(r.what).toLowerCase() : '') && S.src === 'pieces') loadPieces(); }); return;
+      case 'swapCancel': S.swap = null; render(true); return;
       case 'accOpen': case 'accLimit': { const k = el.dataset.k; keepTyped(k, it); S.acc[k].open = a === 'accOpen'; rerenderAccess(k); return; }
       case 'accStaff': { const k = el.dataset.k; keepTyped(k, it); S.acc[k].staff = !S.acc[k].staff; rerenderAccess(k); return; }
       case 'accAddGroup': {
@@ -1165,7 +1170,7 @@
       case 'pieceMove': if (it && it.piece) post('pieceMove', { id: it.id }).then((r) => result(r)); return;
       case 'pieceRemove': if (it && it.piece) post('pieceRemove', { id: it.id }).then((r) => { if (result(r, 'Removed. History can put it back.')) loadPieces(); }); return;
       case 'openFound': if (it) { const want = keyOf(it); S.shellSrc = it.ipl ? 'ipls' : 'shells'; S.q.shells = q.value; setTab('shells'); setTimeout(() => { const i = S.items.findIndex((x) => keyOf(x) === want); if (i >= 0) select(i, true); }, 60); } return;
-      case 'place': if (it && S.here) post('place', { model: it.object }).then((r) => result(r)); return;
+      case 'place': if (it && S.here) (S.swap ? post('swapWith', { id: S.swap.id, model: it.object }) : post('place', { model: it.object })).then((r) => result(r)); return;
       case 'walk': post('walk'); return;
       case 'stop': clearTimeout(S.shellTimer); S.pv = null; post('previewStop'); return;
       case 'copyName': if (it) copy(it.object || it.model || it.name); return;
@@ -1311,6 +1316,7 @@
       if (typing && q.value) { q.value = ''; render(false); return; }
       if (S.pick) return act('pickBack');
       if (S.styling) return act('stylingCancel');
+      if (S.swap && S.tab === 'place') return act('swapCancel');
       if (S.open) { S.open = false; render(true); list.focus(); return; }
       return leave();
     }
@@ -1329,7 +1335,8 @@
       if (k === 'pagedown') { e.preventDefault(); return post('cam', { tilt: -0.08 }); }
     }
     if (S.tab === 'rooms' && k === 'n') { e.preventDefault(); return act('newRoom'); }
-    if (S.tab === 'place' && k === 'm') { e.preventDefault(); return act('showPieces'); }
+    if (S.tab === 'place' && S.here && k === 'm') { e.preventDefault(); return act('pointClick'); }
+    if (S.tab === 'place' && S.here && k === 'l') { e.preventDefault(); return act('showPieces'); }
     if (S.tab === 'place' && S.src === 'pieces' && e.key === 'Delete') { e.preventDefault(); return act('pieceRemove'); }
     if (k.length === 1 && k !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey && S.tab !== 'doors') q.focus();
   });
@@ -1376,7 +1383,7 @@
   function showKeys(m) {
     const k = $('#keys');
     if (!m.keys) { k.hidden = true; k.innerHTML = ''; return; }
-    k.innerHTML = `<h5>${esc(m.title || '')}</h5><div class="ks">${m.keys.map(([a, b]) => `<span class="k"><kbd>${esc(a)}</kbd>${esc(b)}</span>`).join('')}</div>`;
+    k.innerHTML = `<h5>${esc([m.title, m.model && PW.nameOf(m.model)].filter(Boolean).join(' · '))}</h5><div class="ks">${m.keys.map(([a, b]) => `<span class="k"><kbd>${esc(a)}</kbd>${esc(b)}</span>`).join('')}</div>`;
     k.hidden = false;
   }
   function showPrompt(m) {
@@ -1407,6 +1414,7 @@
         S.shown = true; app.hidden = false;
         S.calmUntil = Date.now() + 450;
         S.here = m.here || null;
+        S.swap = null;
         if (m.pick !== undefined) {
           // keep the step the panel was on; the game says which step when it knows better
           const same = S.pick && m.pick && S.pick.name === m.pick.name;
@@ -1454,6 +1462,14 @@
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;
       case 'hide': S.shown = false; clearTimeout(S.shellTimer); closeModal(); app.hidden = true; stage.hidden = true; break;
       case 'keys': showKeys(m); break;
+      case 'swap': {   // the piece looked at in the room, to be swapped: open the list on its own kind
+        S.swap = { id: m.id, model: m.model };
+        S.q.place = ''; S.sel = -1; S.open = false;
+        setSrc('decorate');
+        S.chip.lib = PW.usesOf(m.model)[0] || 'all';
+        render(false);
+        break;
+      }
       case 'prompt': showPrompt(m); break;
       case 'inspect':
         if (m.card) showCard(inspectCard(m.card));
