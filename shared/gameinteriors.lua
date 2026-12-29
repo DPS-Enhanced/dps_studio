@@ -99,19 +99,3 @@ StudioGameInteriors = {
     { key = 'gi_v_studio_lo_2', name = 'v_studio_lo', group = 'Underground', label = 'Studio apartment (underground copy) · Mount Chiliad', at = vec3(600.000, 4750.000, -60.000), mode = 'walk', ipl = 'xm_x17dlc_int_placement_interior_31_v_studio_lo_milo_', build = 0 },
     { key = 'gi_imp_imptexp_mod_int_01_3', name = 'imp_imptexp_mod_int_01', group = 'Underground', label = 'Vehicle mod shop (Import/Export) · Terminal', at = vec3(730.000, -2990.000, -40.000), mode = 'drive', ipl = 'imp_impexp_interior_placement_interior_2_imptexp_mod_int_01_milo_', build = 0 },
 }
-
--- One lookup over both lists (bob74 and these): key -> label, mode, crowd, hide, plain (no style parts).
--- hide = open in the world: kept so an old room still loads, never offered for a new one.
-StudioInteriorInfo = {}
-for _, e in ipairs(StudioIpls or {}) do
-    StudioInteriorInfo[e.export] = { label = e.label, mode = e.mode or 'walk', crowd = e.crowd or false, hide = e.hide or false }
-end
-for _, e in ipairs(StudioGameInteriors) do
-    StudioInteriorInfo[e.key] = { label = e.label, mode = e.mode, crowd = e.crowd or false, hide = false, plain = true }
-end
-
----'walk' or 'drive' for an interior key (a world place, at:..., is always walk).
-function Studio.InteriorMode(key)
-    local i = StudioInteriorInfo[key]
-    return i and i.mode or 'walk'
-end

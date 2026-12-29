@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors, voices and history on one panel.'
-version '1.18.1'
+version '1.19.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -14,6 +14,7 @@ shared_scripts {
     'shared/shells.lua',
     'shared/ipls.lua',
     'shared/gameinteriors.lua',
+    'shared/interiorkinds.lua',
     'shared/crowds.lua',
 }
 client_scripts {

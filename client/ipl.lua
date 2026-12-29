@@ -142,7 +142,7 @@ function StudioC.IplCatalogue()
                     groups[i] = { key = g.key, kind = g.kind, options = opts }
                 end
                 if not e.hide then   -- DPS 2026-10-21: open-world places are never offered for a room
-                    catalogue[#catalogue + 1] = { export = e.export, group = e.group, label = e.label, groups = groups, mode = e.mode or 'walk', crowd = e.crowd or false }
+                    catalogue[#catalogue + 1] = { export = e.export, group = e.group, label = e.label, groups = groups, mode = e.mode or 'walk', crowd = e.crowd or false, about = e.about, pic = e.pic, words = e.words }
                 end
             end
         end
@@ -152,11 +152,11 @@ function StudioC.IplCatalogue()
     -- one of our maps replaced it: leave it out so a room never fights a map.
     local build = GetGameBuildNumber()
     for _, e in ipairs(StudioGameInteriors or {}) do
-        if (e.build or 0) <= build then
+        if (e.build or 0) <= build and not e.twin then
             local id = GetInteriorAtCoordsWithType(e.at.x, e.at.y, e.at.z, e.name)
             if id ~= 0 or not IsIplActive(e.ipl) then
                 byExport[e.key] = { entry = e, groups = {}, at = e.at, plain = true }
-                catalogue[#catalogue + 1] = { export = e.key, group = e.group, label = e.label, groups = {}, mode = e.mode, crowd = e.crowd or false, plain = true }
+                catalogue[#catalogue + 1] = { export = e.key, group = e.group, label = e.label, groups = {}, mode = e.mode, crowd = e.crowd or false, plain = true, about = e.about, pic = e.pic, words = e.words }
             end
         end
     end
@@ -442,4 +442,15 @@ AddEventHandler('onResourceStop', function(res)
     SetEntityCoords(cache.ped, visit.back.x, visit.back.y, visit.back.z, false, false, false, false)
     FreezeEntityPosition(cache.ped, false)
     DoScreenFadeIn(0)
+end)
+
+---What the rooms of dps_housing are, in plain words: { [picture name] = { name, group, about, words } }. For its own list.
+exports('PlaceWords', function()
+    local out = {}
+    for _, list in ipairs({ StudioIpls or {}, StudioGameInteriors or {} }) do
+        for _, e in ipairs(list) do
+            if e.pic and not e.twin then out[e.pic] = { name = e.label, group = e.group, about = e.about, words = e.words } end
+        end
+    end
+    return out
 end)
