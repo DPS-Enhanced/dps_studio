@@ -44,7 +44,7 @@ code{font:12px var(--mono);color:var(--cd-ink)}
 #head{flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--cd-border);background:rgba(17,21,34,.35);font-size:13px;color:var(--cd-dim)}
 #head:empty{display:none}
 #head b{color:var(--cd-ink);font-weight:500}
-#head .grow{flex:1;min-width:0}
+#head .grow{flex:1 1 240px;min-width:0}
 .meter{display:inline-flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--cd-dim)}
 .meter span{display:inline-block;width:70px;height:6px;border-radius:6px;background:var(--cd-raised);overflow:hidden}
 .meter span i{display:block;height:100%;background:var(--cd-ok)}

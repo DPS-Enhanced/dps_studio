@@ -17,12 +17,17 @@ StudioC.Stage = Stage
 
 local on, stopAsked = false, false
 local cam, back, backH, wasGod, sheet, lamps, fov, near
-local cutWait, lookWait
+local cutWait, lookWait, liftWait
 local cover, inRoom = false, nil   -- the screen black while a place loads; the room the camera is in: { interior, room key }
 local hour, slips, slipHour = 12, 0, 0   -- the hour the stage holds (nil: none), how often the game was on another one, and which
 
 RegisterNUICallback('stageLookDone', function(d, cb)
     if lookWait and d and d.model == lookWait.model then lookWait.settle(type(d.mean) == 'number' and d or false) end
+    cb({ ok = true })
+end)
+
+RegisterNUICallback('stageLiftDone', function(d, cb)
+    if liftWait and d and d.model == liftWait.model then liftWait.settle(type(d.b64) == 'string' and d.b64 or false) end
     cb({ ok = true })
 end)
 
@@ -134,6 +139,7 @@ function Stage.Open(sealed, photos)
     local ped = cache.ped
     back, backH = GetEntityCoords(ped), GetEntityHeading(ped)
     wasGod = GetPlayerInvincible(cache.playerId) or not GetEntityCanBeDamaged(ped)
+    StudioC.Hold('the photo stage')
     SetEntityInvincible(ped, true)
     FreezeEntityPosition(ped, true)
     SetEntityVisible(ped, false, false)
@@ -281,9 +287,22 @@ function Stage.View(model, around)
     return data, seen or nil
 end
 
+---A dark picture brightened. mean: how bright it is now (Stage.View). The same picture when that did not work.
+function Stage.Lift(model, data, mean)
+    local p, settled = promise.new(), false
+    local function settle(v) if not settled then settled = true; p:resolve(v) end end
+    liftWait = { model = model, settle = settle }
+    SendNUIMessage({ action = 'stageLift', model = model, data = data, mean = mean })
+    SetTimeout(6000, function() settle(false) end)
+    local lit = Citizen.Await(p)
+    liftWait = nil
+    return isShot(lit) and lit or data
+end
+
 ---Lets the admin walk about in what stands on the stage, or puts them away again.
 function Stage.Walk(walk)
     local ped = cache.ped
+    if not walk then StudioC.Hold('the end of a walk') end
     SetEntityCollision(ped, walk, walk)
     FreezeEntityPosition(ped, not walk)
     SetEntityVisible(ped, walk, false)
@@ -297,14 +316,7 @@ function Stage.Close()
     SendNUIMessage({ action = 'keys' })
     restore()
     local ped = cache.ped
-    SetEntityCollision(ped, true, true)
-    RequestCollisionAtCoord(back.x, back.y, back.z)
-    SetEntityCoords(ped, back.x, back.y, back.z, false, false, false, false)
-    SetEntityHeading(ped, backH)
-    SetEntityVisible(ped, true, false)
-    local t = GetGameTimer() + 4000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
-    FreezeEntityPosition(ped, false)
+    StudioC.LetGo(back, backH, 'the photo stage')
     if not wasGod then SetEntityInvincible(ped, false) end
     StudioC.SetBusy(false)
 end

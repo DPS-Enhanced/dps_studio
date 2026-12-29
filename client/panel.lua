@@ -84,6 +84,7 @@ end
 
 local function hidePed()
     local ped = cache.ped
+    StudioC.Upright()
     FreezeEntityPosition(ped, true)
     SetEntityVisible(ped, false, false)
     SetEntityCollision(ped, false, false)
@@ -112,6 +113,7 @@ local function previewStart()
     local p = GetEntityCoords(ped)
     pv.back = { x = p.x, y = p.y, z = p.z, h = GetEntityHeading(ped) }
     pv.wasGod = GetPlayerInvincible(cache.playerId) or not GetEntityCanBeDamaged(ped)   -- either kind of god mode
+    StudioC.Hold('the preview')
     SetEntityInvincible(ped, true)
     pv.cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', BASE.x, BASE.y, BASE.z + 20.0, 0.0, 0.0, 0.0, 60.0, false, 0)
     SetCamActive(pv.cam, true)
@@ -131,24 +133,17 @@ local function previewStop(to)
     pv.cam, pv.on, pv.walking, pv.model = nil, false, false, nil
     local ped = cache.ped
     local b = to or pv.back
-    -- land safely: hold the player still until the ground at the return spot has loaded
+    -- land safely: held still until StudioC.LetGo has the ground at the return spot
     FreezeEntityPosition(ped, true)
     SetEntityCollision(ped, true, true)
     RequestCollisionAtCoord(b.x, b.y, b.z)
-    SetEntityCoords(ped, b.x, b.y, b.z, false, false, false, false)
+    SetEntityCoordsNoOffset(ped, b.x, b.y, b.z, false, false, false)
     SetEntityHeading(ped, b.h + 0.0)
     SetEntityVisible(ped, true, false)
     if not pv.wasGod then SetEntityInvincible(ped, false) end   -- frozen while landing, so no god mode needed
     nui({ action = 'keys' })
     if StudioC.stopping then FreezeEntityPosition(ped, false) return end   -- no threads run while stopping
-    CreateThread(function()
-        local t = GetGameTimer() + 4000
-        while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do
-            RequestCollisionAtCoord(b.x, b.y, b.z)
-            Wait(50)
-        end
-        if not pv.on then FreezeEntityPosition(ped, false) end
-    end)
+    CreateThread(function() StudioC.LetGo(b, b.h, 'the preview') end)
 end
 
 ---Leaves the panel for another screen: a preview that is still showing ends first.

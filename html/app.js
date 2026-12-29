@@ -564,11 +564,14 @@
     if (!h && why) out += `<p>No picture: ${why === 'crashed' ? 'the game went down when the booth loaded this shell. Walking inside may crash your game.' : why === 'nofloor' ? 'the booth found no floor inside.' : why === 'empty' ? 'nothing showed in the view.' : 'the game would not load it.'}</p>`;
     return out;
   }
-  const shellNeed = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && !S.shellPics.skip[m]) : []);
+  // The shells with no pictures yet. When all have had their turn, the skipped ones, to try again after a fix.
+  const shellNew = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && !S.shellPics.skip[m]) : []);
+  const shellSkipped = () => (S.boot && S.shellPics ? S.boot.shells.filter((m) => !S.shellPics.have[m] && S.shellPics.skip[m] && S.shellPics.skip[m] !== 'crashed') : []);
+  const shellNeed = () => { const fresh = shellNew(); return fresh.length ? fresh : shellSkipped(); };
   function shellButton() {
     if (!S.shellPics || !S.shellPics.base || !S.boot) return '';
     const need = shellNeed().length;
-    return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;Take photos · ${need.toLocaleString('en-US')} to go</button>` : '<span class="badge on">Every shell has photos</span>';
+    return need ? `<button class="btn" data-a="shellBooth"><i class="fa-solid fa-camera"></i>&nbsp;${shellNew().length ? `Take photos · ${need.toLocaleString('en-US')} to go` : `Try the ${need} skipped again`}</button>` : '<span class="badge on">Every shell has photos</span>';
   }
   // The place booth (client/placebooth.lua): the game's own interiors from inside, street doors from outside.
   function placeButton() {
@@ -633,6 +636,23 @@
       post('stageLookDone', { model, detail, mean, spread: Math.sqrt(Math.max(0, sq / n - mean * mean)), blown: blown / n, dark: dark / n });
     };
     img.onerror = () => post('stageLookDone', { model });
+    img.src = dataUri;
+  }
+  // A picture that came out dark, brightened: the dark parts the most, the bright ones hardly.
+  function stageLift(model, dataUri, mean) {
+    const done = (b64) => post('stageLiftDone', { model, b64 });
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const im = g.getImageData(0, 0, c.width, c.height), px = im.data;
+      const power = Math.min(1, Math.max(0.55, Math.log(105 / 255) / Math.log(Math.max(mean, 2) / 255)));
+      const to = new Uint8ClampedArray(256).map((_, v) => Math.round(255 * Math.pow(v / 255, power)));
+      for (let o = 0; o < px.length; o += 4) { px[o] = to[px[o]]; px[o + 1] = to[px[o + 1]]; px[o + 2] = to[px[o + 2]]; }
+      g.putImageData(im, 0, 0);
+      done(c.toDataURL('image/webp', 0.86));
+    };
+    img.onerror = () => done(false);
     img.src = dataUri;
   }
   // The vehicle booth's cut.
@@ -1371,6 +1391,7 @@
           .then(() => { setTab(m.tab || store('dps-studio-tab', 'rooms')); list.focus(); });
         break;
       case 'stageCut': if (m.model && m.data && m.bare && m.out) stageShot(m.model, m.data, m.bare, m.out); break;
+      case 'stageLift': if (m.model && m.data) stageLift(m.model, m.data, m.mean); break;
       case 'stageLook': if (m.model && m.data) stageLook(m.model, m.data, m.around === true); break;
       case 'carCrop': if (m.model && m.data && m.bare) carShot(m.model, m.data, m.bare); break;
       case 'libBad': S.bad = new Set(Array.isArray(m.names) ? m.names : []); if (S.shown && S.tab === 'place') render(true); break;

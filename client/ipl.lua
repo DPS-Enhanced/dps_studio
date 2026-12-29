@@ -367,13 +367,8 @@ function StudioC.IplLeave(to, stay)
     local ped = cache.ped
     DoScreenFadeOut(250)
     Wait(300)
-    FreezeEntityPosition(ped, true)
-    RequestCollisionAtCoord(b.x, b.y, b.z)
-    SetEntityCoords(ped, b.x, b.y, b.z, false, false, false, false)
-    SetEntityHeading(ped, (b.w or b.h or 0.0) + 0.0)
-    local t = GetGameTimer() + 3000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < t do Wait(50) end
-    FreezeEntityPosition(ped, false)
+    StudioC.Hold('an interior visit')
+    StudioC.LetGo(b, b.w or b.h or 0.0, 'an interior visit')
     DoScreenFadeIn(300)
 end
 
