@@ -53,7 +53,8 @@ Everything below is admin only (ACE `dps.entityselector`) unless it says "all pl
 - **Extra doors (1.5.0).** A shell room can have up to 4 more door pairs, all on the room's own lock. Staff: type `/roomexit` inside at the new door (facing into the room), then `/roomexit` again at the outside spot (facing away). `/roomexit remove` takes one away.
 - Interior rooms serve one room per interior and cannot be copied.
 - **Finished places, by use.** The interiors of the game are sorted by what they are for: Entertainment, Homes, Offices, Shops and services, Garages and workshops, Warehouses and factories, Crime, Heist places, Police and government, Bases and tunnels. Each has a plain name, a picture and a line that says what is in it. All are teleports. The words are in `shared/interiorkinds.lua`.
-- **One search.** Typing in the Shells tab searches every shell and every interior at once, whatever button is on.
+- **One search.** Typing in Place or Shells searches every prop, interior and shell at once, whatever button is on, and shows how many of each it found. While a room is being made, typing goes straight to that search. Everyday words work: couch finds sofa, trash finds rubbish, TV finds screen.
+- **Props by use.** 30 groups such as Kitchen, Office, Arcade and games, Police and jail. A prop can be in more than one, has a plain name, and the kind that fits the room you are in comes first. The words are in `html/propwords.js`.
 - **Drive-in interiors.** The button "A car fits" shows the ones a car can enter. At such a room's door the driver takes the car inside with everyone in it.
 - All players: rooms load when you are within 250 m and are removed when you leave. Inside a shell room, and while an admin looks at or walks a shell from the Shells tab, the sun, the moon, the daylight and the rain are off for you only, so none of it gets into a closed room. (The look from outside is new in 1.11.1, not seen in game yet. Before that only the walk was covered.)
 
@@ -195,6 +196,8 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.20.0.** One search over props, interiors and shells, with everyday words. Props are in 30 groups by
+  use with plain names. Decorate and Build are one list now, Props. Not seen in game yet.
 - **28 December 2026, 1.19.0.** The interior list says what a place is and what to use it for, with a picture, in place of
   the name of a game update. One search over shells and interiors. A new room starts with an empty search. Not seen in game yet.
 - **28 December 2026, 1.18.1.** "Go inside" in the Shells tab keeps the screen dark until the place is loaded (15 seconds at
