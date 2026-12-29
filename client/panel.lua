@@ -445,15 +445,18 @@ local function checkLibrary()
     CreateThread(function()
         local ok, data = pcall(json.decode, LoadResourceFile(GetCurrentResourceName(), 'html/library.json') or '')
         if not ok or type(data) ~= 'table' then return end
-        local bad, n = {}, 0
+        local bad, n, game = {}, 0, 0
         for _, g in ipairs(data.groups or {}) do
             for _, it in ipairs(g.items or {}) do
                 n = n + 1
-                if not IsModelInCdimage(joaat(it[1])) then bad[#bad + 1] = it[1] end
+                if not IsModelInCdimage(joaat(it[1])) then
+                    bad[#bad + 1] = it[1]
+                    if it[2] == 'Game' then game = game + 1 end
+                end
                 if n % 600 == 0 then Wait(0) end
             end
         end
-        print(('[dps-studio] library: %d models, %d not in this game'):format(n, #bad))
+        print(('[dps-studio] library: %d models, %d left out (%d the game has not loaded, %d from packs that are not running)'):format(n, #bad, game, #bad - game))
         nui({ action = 'libBad', names = bad })
     end)
 end

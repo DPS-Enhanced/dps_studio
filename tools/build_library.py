@@ -9,6 +9,8 @@ The game client later drops any name it cannot spawn, so a stale entry never sho
 
 To add a few new packs without a full rebuild:
   build_library.py --add html/library.json <ydr path list> <pack> [<pack> ...]
+To add single models, one per line as "model source d" (d: dressing a room, -: these rules decide):
+  build_library.py --names html/library.json <list>
 """
 import json, os, re, sys, collections
 
@@ -62,7 +64,7 @@ NOT_DECOR = re.compile(r'(mesh|wall|floor|shell|detail|frame|window|door|stair|p
                        r'_cr$|_ld_|_cs_|prologue|test|dummy|proxy|rail|redlight|phonebox|police|flag_|arena|acid|abattoir|ballistic|inflate|trailr|trailer)')
 
 # Furniture packs whose folder name does not say "prop".
-FURNITURE_PACKS = {'ac_sth_pack', 'BohoBathroom', 'Coffee', 'quixotic_daybeds', 'quix_coffin_v1'}
+FURNITURE_PACKS = {'prompt_youtool', 'lunaticstudio_promo001', 'murm_dec_pack', 'ac_sth_pack', 'BohoBathroom', 'Coffee', 'quixotic_daybeds', 'quix_coffin_v1'}
 
 # Pieces whose name does not say what they are: the first match gives the theme.
 NAMED = [
@@ -72,6 +74,18 @@ NAMED = [
     (re.compile(r'^boho_bathroom_([1-3]|2[5-7]|[4-6])$'), 'decor'),
     (re.compile(r'^(bar|beachcoffee|coffebag|ground[2-4]?)$'), 'bar'),
     (re.compile(r'^quix_daybed_'), 'seating'),
+    (re.compile(r'^ls_quasar_lsea'), 'seating'),
+    (re.compile(r'^ls_quasar_(ctal|endt)'), 'tables'),
+    (re.compile(r'^ls_quasar_ster'), 'electronics'),
+    (re.compile(r'^gcom_dec_pack_wall$'), 'storage'),
+    (re.compile(r'^mp_b_lit_'), 'lighting'),
+    (re.compile(r'^mp_b_stn_|^mp_b_din_chair'), 'seating'),
+    (re.compile(r'^mp_b_(tab|din)_'), 'tables'),
+    (re.compile(r'^mp_b_bed_double'), 'beds'),
+    (re.compile(r'^mp_b_(str|bed)_'), 'storage'),
+    (re.compile(r'^mp_b_acc_plant'), 'plants'),
+    (re.compile(r'^mp_b_acc_|_acc_dec_'), 'decor'),
+    (re.compile(r'^m26_1_prop_m61_(painting|photoref|oegg|artbook|artpalette|art_|blankcanvas)'), 'decor'),
     (re.compile(r'^kawaiispace_(gamingstation|station)'), 'tables'),
 ]
 
@@ -131,6 +145,28 @@ def main(objlist, ydrlist, out, root='/opt/fivem/server-data/resources/'):
         print(f"{g['label']:<22} decorate {d:<6} build {len(g['items']) - d}")
     print('total', len(items), 'bytes', os.path.getsize(out))
 
+def add_names(library, listfile):
+    """Puts single models in the library. A model that is already there stays as it is."""
+    with open(library, encoding='utf-8') as f:
+        data = json.load(f)
+    groups = {g['key']: g for g in data['groups']}
+    have = {i[0].lower() for g in data['groups'] for i in g['items']}
+    added = 0
+    for l in open(listfile, encoding='utf-8'):
+        n, src, use = l.split()
+        if n in have:
+            continue
+        have.add(n)
+        t = named_theme(n) or theme_of(n) or ('decor' if use == 'd' else 'other')
+        groups[t]['items'].append([n, src, 'd' if use == 'd' or use_of(n, src, t) == 'decorate' else 'b'])
+        added += 1
+    for g in data['groups']:
+        g['items'].sort()
+    data['count'] = sum(len(g['items']) for g in data['groups'])
+    with open(library, 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+    print('added', added, 'total', data['count'])
+
 def add(library, ydrlist, *packs):
     """Puts every model of the named packs in the library. A model that is already there moves to
     where these rules place it. Every other entry stays as it is."""
@@ -159,5 +195,7 @@ def add(library, ydrlist, *packs):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--add']:
         add(*sys.argv[2:])
+    elif sys.argv[1:2] == ['--names']:
+        add_names(*sys.argv[2:])
     else:
         main(*sys.argv[1:4])
