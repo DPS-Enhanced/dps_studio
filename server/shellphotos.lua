@@ -61,6 +61,7 @@ end)
 
 lib.callback.register('dps-studio:shellSkip', function(src, model, why)
     if not allowed(src) or not valid(model) then return false end
+    if photos[model] then return true end   -- a new try that failed: the pictures that are there stay
     skipped[model] = (why == 'empty' or why == 'nofloor' or why == 'notready') and why or 'failed'
     put(model, skipped[model])
     return true
@@ -68,16 +69,17 @@ end)
 
 -- Crash skip, as in the vehicle booth: a player who leaves while a shell is named was most likely
 -- taken out by that shell, so it is marked 'crashed' and later runs leave it alone.
-lib.callback.register('dps-studio:shellStart', function(src, model)
+-- again: pictures that are there may be taken once more.
+lib.callback.register('dps-studio:shellStart', function(src, model, again)
     if not allowed(src) then return false end
     local was = trying[src]
     trying[src] = nil
     if was and not photos[was] and not skipped[was] then
         MySQL.query.await("DELETE FROM dps_studio_shellphotos WHERE model = ? AND state = 'trying'", { was })
     end
-    if not valid(model) or photos[model] then return true end
+    if not valid(model) or photos[model] and again ~= true then return true end
     trying[src], skipped[model] = model, nil   -- a skipped one gets a fresh go
-    put(model, 'trying')
+    if not photos[model] then put(model, 'trying') end
     return true
 end)
 

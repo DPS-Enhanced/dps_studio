@@ -784,7 +784,7 @@ RegisterNUICallback('shellPhotos', function(_, cb)
     r.doors = {}
     for i, s in ipairs(StudioC.DoorNeed() or {}) do r.doors[i] = s.model end
     local need = StudioC.PlaceNeed()
-    r.places = need and { rooms = #need.rooms, fronts = #need.fronts, first = need.first } or nil
+    r.places = need and { rooms = #need.rooms + #need.homes, fronts = #need.fronts, first = need.first } or nil
     cb(r)
 end)
 
@@ -827,6 +827,7 @@ RegisterNUICallback('placeBooth', function(_, cb)
     if GetResourceState('screencapture') ~= 'started' then return cb({ ok = false, err = 'The place booth needs screencapture running' }) end
     local need = StudioC.PlaceNeed()
     local list = need and need.fronts or {}
+    for _, h in ipairs(need and need.homes or {}) do list[#list + 1] = h end
     local rooms = need and need.rooms or {}
     local step = need and need.first and math.max(1, #rooms // 10) or 1
     for i = 1, #rooms, step do

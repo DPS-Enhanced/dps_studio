@@ -193,6 +193,11 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.18.0.** Pictures of homes in real buildings (MLOs): the camera looks for the rooms inside the
+  outline the agent walked, on every floor, and takes up to four. An admin can also walk round and take up to four by
+  hand, for a building or a game interior. The camera stays out of pits under the floor. A new try that fails keeps the
+  pictures that are there. Export `PlacePhotos({ home = id } or { room = label }, own)`. Needs `dps_housing` 2.29.0.
+  Not seen in game yet.
 - **28 December 2026, 1.17.4.** Shells tab: the line over the list keeps its width next to the buttons. Shells the photo
   booth skipped get a "Try again" button; before, they counted as done. Not seen in game yet.
 - **28 December 2026, 1.17.3.** Interior photos: the camera no longer goes to a part of a room that has no measured
