@@ -193,6 +193,9 @@ feature and nothing else.
 
 ## Recent changes
 
+- **28 December 2026, 1.18.1.** "Go inside" in the Shells tab keeps the screen dark until the place is loaded (15 seconds at
+  most), uses the measured floors of `dps_housing` 2.29.1 and checks there is a floor. When there is none it takes the admin
+  back and says so. Before, big places could leave them hanging in the air. Not seen in game yet.
 - **28 December 2026, 1.18.0.** Pictures of homes in real buildings (MLOs): the camera looks for the rooms inside the
   outline the agent walked, on every floor, and takes up to four. An admin can also walk round and take up to four by
   hand, for a building or a game interior. The camera stays out of pits under the floor. A new try that fails keeps the
