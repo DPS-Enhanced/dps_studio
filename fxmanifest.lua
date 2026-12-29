@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors, voices and history on one panel.'
-version '1.19.0'
+version '1.20.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -55,7 +55,7 @@ server_scripts {
 }
 
 ui_page 'html/index.html'
-files { 'html/index.html', 'html/style.css', 'html/dps-look.css', 'html/app.js', 'html/library.json', 'html/dps-logo.svg', 'data/timecycle_studio.xml' }
+files { 'html/index.html', 'html/style.css', 'html/dps-look.css', 'html/propwords.js', 'html/app.js', 'html/library.json', 'html/dps-logo.svg', 'data/timecycle_studio.xml' }
 data_file 'TIMECYCLEMOD_FILE' 'data/timecycle_studio.xml'
 
 dependencies { 'ox_lib', 'oxmysql' }

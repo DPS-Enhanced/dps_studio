@@ -1,0 +1,23 @@
+// The words and groups of the props, against the real library. Run: node tests/props.js
+const fs = require('fs'), path = require('path');
+require('../html/propwords.js');
+const P = globalThis.PropWords;
+const lib = JSON.parse(fs.readFileSync(path.join(__dirname, '../html/library.json'), 'utf8'));
+const all = lib.groups.flatMap((g) => g.items.map(([m]) => ({ m, n: P.flat(`${m} ${P.nameOf(m)}`), uses: P.usesOf(m) })));
+let bad = 0;
+const check = (what, ok) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); };
+const find = (q) => { const a = P.ask(q); return all.filter((i) => P.score(a, i.n, '') > 0).map((i) => i.m); };
+const has = (q, m) => check(`"${q}" finds ${m}`, find(q).includes(m));
+has('couch', 'v_res_d_sofa'); has('couches', 'prop_rub_couch01'); has('sofa', 'prop_rub_couch01');
+has('trash can', 'prop_bin_01a'); has('trash bag', 'prop_rub_binbag_06'); has('garbage', 'prop_rub_binbag_06'); has('vending machine', 'prop_vend_fridge01');
+has('pinball', 'ch_prop_arcade_claw_01a'); has('arcade', 'ch_prop_arcade_claw_01a'); has('pool table', 'prop_pooltable_02');
+has('cash register', 'prop_till_01'); has('television', 'prop_tv_flat_01'); has('stove', 'prop_cooker_03'); has('tire', 'stt_prop_tyre_wall_0l16');
+has('christmas tree', 'prop_xmas_tree_int'); has('arc', 'ch_prop_arcade_claw_01a');
+check('"bar" does not bring barrels', !find('bar').some((m) => m === 'prop_barrel_01a') || P.score(P.ask('bar'), P.flat('prop_barrel_01a'), '') < P.score(P.ask('bar'), P.flat('prop_bar_stool_01'), ''));
+check('nonsense finds nothing', find('qqqzzz').length === 0);
+check('the claw machine is in Arcade and games', P.usesOf('ch_prop_arcade_claw_01a').includes('arcade'));
+check('one prop can be in two groups', P.usesOf('prop_bar_stool_01').includes('bar') && P.usesOf('prop_bar_stool_01').includes('seating'));
+check('an arcade room asks for arcade props', P.roomUses('Arcade').includes('arcade'));
+check('plain name', P.nameOf('prop_rub_binbag_06') === 'Trash trash bag 6' || P.nameOf('prop_rub_binbag_06') === 'Trash bag 6');
+check('no group is empty', P.uses.every((u) => all.some((i) => i.uses.includes(u.key))));
+console.log(bad ? `${bad} FAILED` : 'ALL PASS'); process.exit(bad ? 1 : 0);

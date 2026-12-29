@@ -21,32 +21,25 @@
     voices: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> play · type to search',
     history: '<kbd>↑↓</kbd> move &nbsp;<kbd>Enter</kbd> open · every change can be put back',
   };
-  const PH = { rooms: 'Search rooms…', place: 'Search furniture…', shells: 'Search everything: arcade, bar, office, garage…', inspect: 'Search scans…', spots: 'Search spots…', doors: 'Search doors: name, job, room…', portals: 'Search portals…', voices: 'Search voices: older, greeting…', history: 'Search history…' };
+  const PH = { rooms: 'Search rooms…', place: 'Search everything: couch, arcade, trash can…', shells: 'Search everything: arcade, couch, office…', inspect: 'Search scans…', spots: 'Search spots…', doors: 'Search doors: name, job, room…', portals: 'Search portals…', voices: 'Search voices: older, greeting…', history: 'Search history…' };
 
   const S = { tab: 'rooms', boot: null, rooms: [], voices: { lines: [], chat: [], placed: [] }, spots: [], portals: [], hist: [], scans: [], here: null, pick: null,
-              items: [], sel: -1, open: false, chip: { place: 'all', lib: 'lighting', shells: 'all', spots: 'all', voices: 'kept' }, q: {}, shellTimer: null, shown: false, pv: null,
+              items: [], sel: -1, open: false, chip: { place: 'all', lib: 'all', shells: 'all', spots: 'all', voices: 'kept' }, q: {}, kind: 'all', found: null, allUses: false, shellTimer: null, shown: false, pv: null,
               src: 'decorate', lib: null, bad: new Set(), more: 0, pieces: [], thumbs: {}, hidden: {}, showHidden: false, cars: null, shellPics: null,
               shellSrc: 'shells', ipls: null, iplStyle: {}, styling: null, doors: [], pickers: null, acc: {} };
   const iplLabel = (exp) => { if (/^at:/.test(exp || '')) return 'a place in the world (' + exp.slice(3) + ')'; const e = (S.ipls || []).find((x) => x.export === exp); return e ? e.label : exp; };
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};   // an empty Lua table arrives as []
   const styleOf = (exp) => S.iplStyle[exp] || (S.iplStyle[exp] = { preset: 'default', choice: {}, on: {} });
   const PRESET = { default: 'As the game has it', full: 'Full, everything on', empty: 'Empty', custom: 'Pick each part' };
-  const LIB_ICON = { lighting: 'fa-lightbulb', seating: 'fa-couch', tables: 'fa-table', beds: 'fa-bed', storage: 'fa-box-archive', kitchen: 'fa-kitchen-set',
-    bathroom: 'fa-bath', bar: 'fa-martini-glass', electronics: 'fa-tv', office: 'fa-briefcase', decor: 'fa-image', plants: 'fa-seedling', gym: 'fa-dumbbell',
-    crime: 'fa-screwdriver-wrench', street: 'fa-road-barrier', other: 'fa-cube', mappieces: 'fa-puzzle-piece' };
-  const PREFIX = /^(prop_|v_res_|v_ret_|v_ilev_|v_serv_|v_corp_|v_club_|v_med_|v_ind_|v_\d+_|apa_mp_h_|apa_prop_|ex_prop_|ex_mp_h_|bkr_prop_|imp_prop_|ba_prop_|xs_prop_|h4_prop_|ch_prop_|vw_prop_|sf_prop_|sf_mp_h_|tr_prop_|reh_prop_|sum_prop_|gr_prop_|hei_prop_|hei_heist_|sm_prop_|xm_prop_|xm3_prop_|m2\d_\d_prop_|p_)/;
-  const pretty = (m) => { const s = m.replace(PREFIX, '').replace(/_/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : m; };
   const LIB_CAP = 300;
-  // Practical props only (December 2026). These two groups hold what the sorter could not name
-  // and parts of map interiors; proc_ models are ground cover the game scatters itself, and
+  // Practical props only (December 2026). Parts of map interiors, and what nothing can name, are left out; proc_ models are ground cover the game scatters itself, and
   // loading one as a single object took the game down.
-  const LIB_OFF_GROUPS = new Set(['other', 'mappieces']);
   const LIB_OFF_NAME = /^proc_/i;
   // Plants and garden: wild growth (grass, bushes, hedges, ivy, trees, cactus, wild flowers) is
   // left out; pot plants, planters, cut flowers, Christmas trees and garden tools stay.
   const LIB_WILD = /grass|bush|hedge|ivy|tree|palm|cactus|fern|veg_|wheat|coral|scrub|clover|cane|shrub|plantation|snow_|plant_group|plant_flower|flowerweed|giantflower|garden_a|gardens_a|leafy|terrain|_det_/i;
   const LIB_WILD_KEEP = /xmas|trimmer|rake|acc_plant|plantpot|potplant|potted|planter|plant_palm|palmplant|int_plant|plant_int|palmstairs/i;
-  const libOff = (gkey, m) => LIB_OFF_GROUPS.has(gkey) || LIB_OFF_NAME.test(m) || (gkey === 'plants' && LIB_WILD.test(m) && !LIB_WILD_KEEP.test(m));
+  const libOff = (gkey, m, uses) => gkey === 'mappieces' || (gkey === 'other' && (!uses.length || PW.part(m))) || LIB_OFF_NAME.test(m) || (gkey === 'plants' && LIB_WILD.test(m) && !LIB_WILD_KEEP.test(m));
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -135,7 +128,54 @@
     return x ? `${m} ${x.pack} ${x.use} ${x.type} ${x.furnished ? 'furnished' : 'empty'} ${x.note}` : m;
   }
 
+  /* ---------- one search over props, interiors and shells ---------- */
+  const PW = window.PropWords;
+  const asking = () => (S.tab === 'place' ? S.src !== 'pieces' : S.tab === 'shells') && q.value.trim().length > 0;
+  const kindOf = (it) => (it.ipl ? 'ipls' : it.object ? 'props' : 'shells');
+  // the tab whose row, details and buttons an item uses
+  const tabOf = (it) => (S.tab !== 'place' && S.tab !== 'shells' ? S.tab : it && it.object ? 'place' : 'shells');
+  const iplRow = (e) => ({ ipl: true, export: e.export, label: e.label, group: e.group, groups: e.groups, model: e.export, mode: e.mode || 'walk', plain: !!e.plain, about: e.about || '', pic: e.pic });
+  const libRow = (it) => ({ object: it.m, label: it.label, cat: it.cat, gkey: it.uses[0], src: it.src, lib: true, hid: S.hidden[it.m] });
+  const libItems = () => (S.lib ? S.lib.all.filter((it) => !S.bad.has(it.m) && !!S.hidden[it.m] === S.showHidden) : []);
+  function hereUses() {
+    const r = S.here && roomByName(S.here); if (!r) return [];
+    const e = r.kind === 'ipl' && (S.ipls || []).find((x) => x.export === r.ipl), m = S.boot && S.boot.meta && S.boot.meta[r.shell];
+    return PW.roomUses(`${r.label} ${e ? `${e.label} ${e.words || ''}` : m ? `${m.use} ${m.type}` : ''}`);
+  }
+  // Fills S.found = how many of each kind, and gives the ones of the kind that is picked, best first.
+  function found(tab) {
+    const ask = PW.ask(q.value), flat = PW.flat, best = (l) => l.sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+    const first = (label) => PW.flat(label).startsWith(` ${ask[0].one}`);   // "Couch 2" before "Lobby couch"
+    const mine = hereUses(), props = [], ipls = [], shells = [], seen = new Set();
+    for (const it of libItems()) {
+      const n = PW.score(ask, it.name, it.rest); if (!n) continue;
+      seen.add(it.m);
+      props.push([n * 10 + (it.off ? 0 : 60) + (it.use === 'decorate' ? 6 : 0) + (first(it.label) ? 4 : 0) - (PW.part(it.m) ? 8 : 0) - it.len   /* the plain one before its parts */ + (S.thumbs[it.m] ? 5 : 0) + (mine.some((u) => it.uses.includes(u)) ? 4 : 0), libRow(it)]);
+    }
+    if (!S.showHidden) for (const c of (S.boot && S.boot.furniture) || []) for (const it of c.items) {
+      if (seen.has(it.object)) continue;
+      const n = PW.score(ask, flat(`${it.label} ${it.object}`), flat(c.label)); if (n) { seen.add(it.object); props.push([n * 10 + 70, Object.assign({ cat: c.label }, it)]); }
+    }
+    for (const e of S.ipls || []) { const n = PW.score(ask, flat(`${e.label} ${e.words || ''}`), flat(`${e.about || ''} ${e.group} ${e.mode === 'drive' ? 'car drive' : ''} ${e.export}`)); if (n) ipls.push([n + (match(e.label) ? 5 : 0), iplRow(e)]); }
+    for (const m of (S.boot && S.boot.shells) || []) { const n = PW.score(ask, flat(m), flat(shellWords(m))); if (n) shells.push([n, { model: m, meta: S.boot.meta && S.boot.meta[m] }]); }
+    const by = { props: best(props), ipls: best(ipls), shells: best(shells) };
+    S.found = { props: props.length, ipls: ipls.length, shells: shells.length };
+    if (S.kind !== 'all' && !S.found[S.kind]) S.kind = 'all';
+    const order = tab === 'place' ? ['props', 'ipls', 'shells'] : ['ipls', 'shells', 'props'];
+    const cap = S.kind === 'all' ? 60 : LIB_CAP, out = [];
+    for (const k of order) if (S.kind === 'all' || S.kind === k) out.push(...by[k].slice(0, cap));
+    S.more = order.reduce((n, k) => n + (S.kind === 'all' || S.kind === k ? Math.max(0, by[k].length - cap) : 0), 0);
+    return out;
+  }
+  const KINDS = { props: ['fa-couch', 'Props'], ipls: ['fa-building', 'Interiors'], shells: ['fa-cube', 'Shells'] };
+  function foundChips(tab) {
+    const order = tab === 'place' ? ['props', 'ipls', 'shells'] : ['ipls', 'shells', 'props'], F = S.found || {};
+    return `<button class="chip src${S.kind === 'all' ? ' on' : ''}" data-k="all">Everything</button>` + order.filter((k) => F[k]).map((k) => `<button class="chip src${S.kind === k ? ' on' : ''}" data-k="${k}"><i class="fa-solid ${KINDS[k][0]}"></i> ${KINDS[k][1]} · ${F[k].toLocaleString('en-US')}</button>`).join('');
+  }
+
   function itemsFor(tab) {
+    S.more = 0;
+    if (!asking()) S.kind = 'all';
     switch (tab) {
       case 'voices': {
         const v = S.voices, c = S.chip.voices;
@@ -145,45 +185,32 @@
       case 'rooms': return S.rooms.filter((r) => match(`${r.label} ${r.name} ${r.shell} ${r.lookName}`));
       case 'place': {
         const out = [];
-        S.more = 0;
         if (S.src === 'pieces') {
-          return S.pieces.filter((p) => match(`${p.model} ${pretty(p.model)}`))
-            .map((p) => ({ object: p.model, label: pretty(p.model), id: p.id, dist: p.dist, piece: true }));
+          return S.pieces.filter((p) => match(`${p.model} ${PW.nameOf(p.model)}`))
+            .map((p) => ({ object: p.model, label: PW.nameOf(p.model), id: p.id, dist: p.dist, piece: true }));
         }
-        if (S.src === 'decorate' || S.src === 'build') {
+        if (asking()) return found(tab);
+        if (S.src === 'decorate') {
           if (!S.lib) return out;
-          const words = words_(q.value);
-          const searching = words.length > 0;
-          for (const g of S.lib.groups) {
-            if (!searching && S.chip.lib !== 'all' && S.chip.lib !== g.key) continue;
-            for (const it of g.items) {
-              if (it.use !== S.src || S.bad.has(it.m)) continue;
-              if (it.off && !searching) continue;
-              if (!!S.hidden[it.m] !== S.showHidden) continue;   // hidden for every admin (dps_studio_hidden)
-              if (searching && !words.every((w) => it.hay.includes(w))) continue;
-              if (out.length >= LIB_CAP) { S.more++; continue; }
-              out.push({ object: it.m, label: it.label, cat: g.label, gkey: g.key, src: it.src, lib: true, hid: S.hidden[it.m] });
-            }
-          }
-          return out;
+          const mine = hereUses();   // what this room is: its own kind of props comes first
+          const near = (it) => (mine.some((u) => it.uses.includes(u)) ? 2 : 0) + (it.use === 'decorate' ? 1 : 0) - it.len / 10 - (PW.part(it.m) ? 1 : 0);
+          const fits = libItems().filter((it) => !it.off && (S.chip.lib === 'all' || it.uses.includes(S.chip.lib)));
+          if (S.chip.lib === 'all') fits.sort((a, b) => near(b) - near(a)); else fits.sort((a, b) => (b.use === 'decorate') - (a.use === 'decorate') || PW.part(a.m) - PW.part(b.m));
+          S.more = Math.max(0, fits.length - LIB_CAP);
+          return fits.slice(0, LIB_CAP).map(libRow);
         }
         if (!S.boot) return out;
         for (const c of S.boot.furniture) {
           if (S.chip.place !== 'all' && S.chip.place !== c.key) continue;
-          for (const it of c.items) if (match(`${it.label} ${it.object} ${c.label}`)) out.push(Object.assign({ cat: c.label }, it));
+          for (const it of c.items) out.push(Object.assign({ cat: c.label }, it));
         }
         return out;
       }
       case 'shells': {
-        // typing searches every shell and every interior at once, whatever button is on; the buttons only sort the list
-        const typed = words_(q.value).length > 0, meta = (S.boot && S.boot.meta) || {};
-        const places = !typed && S.shellSrc !== 'ipls' ? [] : (S.ipls || []).filter((e) => (typed
-          ? match(`${e.label} ${e.group} ${e.about || ''} ${e.words || ''} ${e.mode === 'drive' ? 'car drive' : ''} ${e.export}`)
-          : (!S.iplCar || e.mode === 'drive') && (!S.chip.ipls || S.chip.ipls === 'all' || e.group === S.chip.ipls)))
-          .map((e) => ({ ipl: true, export: e.export, label: e.label, group: e.group, groups: e.groups, model: e.export, mode: e.mode || 'walk', plain: !!e.plain, about: e.about || '', pic: e.pic }));
-        if (typed) places.sort((a, b) => match(b.label) - match(a.label));   // its name says it: first
-        const empties = !S.boot || (!typed && S.shellSrc === 'ipls') ? [] : S.boot.shells.filter((m) => (typed || S.chip.shells === 'all' || (meta[m] && meta[m].use === S.chip.shells)) && match(shellWords(m))).map((m) => ({ model: m, meta: meta[m] }));
-        return places.concat(empties);
+        if (asking()) return found(tab);
+        const meta = (S.boot && S.boot.meta) || {};
+        if (S.shellSrc === 'ipls') return (S.ipls || []).filter((e) => (!S.iplCar || e.mode === 'drive') && (!S.chip.ipls || S.chip.ipls === 'all' || e.group === S.chip.ipls)).map(iplRow);
+        return S.boot ? S.boot.shells.filter((m) => S.chip.shells === 'all' || (meta[m] && meta[m].use === S.chip.shells)).map((m) => ({ model: m, meta: meta[m] })) : [];
       }
       case 'inspect': return S.scans.filter((s) => match(`${s.name} ${s.kind} ${s.note || ''}`));
       case 'portals': return S.portals.filter((p) => match(`${p.label} ${p.id} ${p.b ? 'live' : 'needs other side'}`));
@@ -211,7 +238,7 @@
       rt = pieceMeter(it.count, it.max) + (S.here === it.name ? '<span class="badge on">You are here</span>' : '');
     } else if (tab === 'place') {
       const pic = it.img || S.thumbs[it.object];
-      thumb = pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<i class="fa-solid ${it.lib ? (LIB_ICON[it.gkey] || 'fa-cube') : 'fa-couch'}"></i>`;
+      thumb = pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<i class="fa-solid ${it.lib ? ((PW.uses.find((u) => u.key === it.gkey) || {}).icon || 'fa-cube') : 'fa-couch'}"></i>`;
       nm = esc(it.label);
       mt = it.piece ? `<code>${esc(it.object)}</code> · ${it.dist} m from you` : `<code>${esc(it.object)}</code> · ${esc(it.cat)}${it.lib ? ' · ' + esc(it.src === 'Game' ? 'game' : it.src) : ''}`;
       if (it.hid) rt = `<span class="badge">${it.hid === 'empty' ? 'Empty photo' : it.hid === 'big' ? 'Too big' : it.hid === 'failed' ? 'Will not load' : it.hid === 'crashed' ? 'Crashed the game' : 'Hidden'}</span>`;
@@ -258,6 +285,13 @@
     return `<div class="row${cls}" data-i="${i}" role="option"><div class="thumb">${thumb}</div><div class="txt"><div class="nm">${nm}</div><div class="mt">${mt}</div></div><div class="rt">${rt}</div></div>`;
   }
 
+  const roomButtons = () => S.rooms.map((r) => `<button class="btn" data-a="decorateRoom" data-n="${esc(r.name)}">${esc(r.label)}</button>`).join('');
+  // an interior or a shell found while decorating: it opens in the Shells tab
+  function foundDet(it) {
+    const pics = it.ipl ? (it.pic && S.shellPics && S.shellPics.have[it.pic] ? shellPics(it.pic) : '') : shellPics(it.model);
+    return `<div class="det place">${pics}<div class="acts"><button class="pri" data-a="openFound">Open it in Shells <kbd>Enter</kbd></button></div></div>`;
+  }
+
   function detHtml(tab, it) {
     if (tab === 'rooms') {
       const looks = (it.looks || []).map((l) => `<div class="look${l.id === it.look ? ' on' : ''}"><span class="ln">${esc(l.name)}<small>${l.count} pieces</small></span>
@@ -284,6 +318,7 @@
     }
     if (tab === 'place' && it.piece) return `<div class="det"><p>This piece is lit up orange in the room.</p><div class="acts"><button class="pri" data-a="pieceMove">Move it <kbd>Enter</kbd></button><button class="bad" data-a="pieceRemove">Remove <kbd>Delete</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'place' && it.lib && it.hid) return `<div class="det"><p>${it.hid === 'empty' ? 'The photo booth saw nothing when it framed this piece.' : it.hid === 'big' ? 'Over 12 m corner to corner, too big for a room.' : it.hid === 'failed' ? 'The game would not load it on its own, so it cannot be placed.' : it.hid === 'crashed' ? 'The game went down when the photo booth loaded this piece. Placing it may crash your game.' : 'Hidden from Place for every admin.'} It is still in the game, only left out of this list.</p><div class="acts"><button class="pri" data-a="unhide">Bring it back</button><button data-a="place">Place it anyway</button><button data-a="copyName">Copy name</button></div></div>`;
+    if (tab === 'place' && !S.here) return `<div class="det"><p>${S.pick ? 'You can place this once the room is made.' : 'Go into a room to place it. Pick one:'}</p><div class="acts">${S.pick ? '' : roomButtons()}<button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'place' && it.lib) return `<div class="det"><div class="acts"><button class="pri" data-a="place">Place it <kbd>Enter</kbd></button><button data-a="hide">Hide for everyone</button><button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'place') return `<div class="det"><div class="acts"><button class="pri" data-a="place">Place it <kbd>Enter</kbd></button><button data-a="copyName">Copy name</button></div></div>`;
     if (tab === 'shells' && it.ipl) {
@@ -398,12 +433,18 @@
 
     let c = '';
     if (t === 'place') {   // Decorate / Build / Housing work anywhere (the photo booth too); "In this room" needs a room
-      const srcs = `${S.here ? `<button class="chip src${S.src === 'pieces' ? ' on' : ''}" data-s="pieces"><i class="fa-solid fa-location-crosshairs"></i> In this room${S.pieces.length ? ' · ' + S.pieces.length : ''}</button>` : ''}<button class="chip src${S.src === 'decorate' ? ' on' : ''}" data-s="decorate"><i class="fa-solid fa-couch"></i> Decorate</button><button class="chip src${S.src === 'build' ? ' on' : ''}" data-s="build"><i class="fa-solid fa-trowel-bricks"></i> Build</button><button class="chip src${S.src === 'housing' ? ' on' : ''}" data-s="housing"><i class="fa-solid fa-image"></i> Housing furniture, with pictures</button><span class="brk"></span>`;
-      if (S.src === 'pieces' && S.here) c = srcs;
-      else if ((S.src === 'decorate' || S.src === 'build') && S.lib) c = srcs + [['all', 'All']].concat(S.lib.groups.filter((g) => g.n[S.src] > 0).map((g) => [g.key, g.label])).map(([k, l]) => `<button class="chip${S.chip.lib === k && !q.value.trim() ? ' on' : ''}" data-c="${esc(k)}">${esc(l)}</button>`).join('') + (q.value.trim() ? '<span class="brk"></span><span class="hint2">Searching every group</span>' : '');
+      const srcs = `${S.here ? `<button class="chip src${S.src === 'pieces' ? ' on' : ''}" data-s="pieces"><i class="fa-solid fa-location-crosshairs"></i> In this room${S.pieces.length ? ' · ' + S.pieces.length : ''}</button>` : ''}<button class="chip src${S.src === 'decorate' ? ' on' : ''}" data-s="decorate"><i class="fa-solid fa-couch"></i> Props</button><button class="chip src${S.src === 'housing' ? ' on' : ''}" data-s="housing"><i class="fa-solid fa-house"></i> Housing furniture</button><span class="brk"></span>`;
+      if (asking()) c = foundChips(t);
+      else if (S.src === 'pieces' && S.here) c = srcs;
+      else if (S.src === 'decorate' && S.lib) {
+        const mine = hereUses(), uses = PW.uses.slice().sort((a, b) => mine.includes(b.key) - mine.includes(a.key));   // this room's own kind first
+        const few = S.allUses ? uses : uses.filter((u, i) => i < 11 || u.key === S.chip.lib);
+        c = srcs + [['all', 'All']].concat(few.map((u) => [u.key, u.label])).map(([k, l]) => `<button class="chip${S.chip.lib === k ? ' on' : ''}" data-c="${esc(k)}">${esc(l)}</button>`).join('') + `<button class="chip" data-more="1">${S.allUses ? 'Fewer groups' : `${uses.length - few.length} more groups`}</button>`;
+      }
       else if (S.boot) c = srcs + [['all', 'All']].concat(S.boot.furniture.map((f) => [f.key, f.label])).map(([k, l]) => `<button class="chip${S.chip.place === k ? ' on' : ''}" data-c="${esc(k)}">${esc(l)}</button>`).join('');
       else c = srcs;
     }
+    else if (t === 'shells' && asking()) c = foundChips(t);
     else if (t === 'shells') {
       const srcs = `<button class="chip src${S.shellSrc === 'shells' ? ' on' : ''}" data-ss="shells"><i class="fa-solid fa-cube"></i> Shells</button><button class="chip src${S.shellSrc === 'ipls' ? ' on' : ''}" data-ss="ipls"><i class="fa-solid fa-building"></i> Interiors${S.ipls ? ' · ' + S.ipls.length : ''}</button><span class="brk"></span>`;
       if (S.shellSrc === 'ipls') {
@@ -421,16 +462,17 @@
 
   function render(keepSel) {
     const t = S.tab, prevKey = keepSel ? keyOf(S.items[S.sel]) : null, wasOpen = S.open;
+    const items = itemsFor(t);   // first: the buttons show how many of each kind were found
     renderHead();
     hint.innerHTML = HINTS[t] || '';
     document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-    q.disabled = false; q.placeholder = PH[t] || '';
-    stage.hidden = !(t === 'shells' && S.shown && S.shellSrc !== 'ipls');
+    q.disabled = false; q.placeholder = (t === 'rooms' && S.pick ? PH.shells : PH[t]) || '';
+    stage.hidden = !(t === 'shells' && S.shown && (S.shellSrc !== 'ipls' || asking()));
 
-    if (t === 'place' && S.here && (S.src === 'decorate' || S.src === 'build') && !S.lib) { renderHead(); list.innerHTML = '<div class="empty"><b>Loading the library…</b></div>'; S.items = []; return; }
-    if (t === 'place' && !S.here) { renderHead(); list.innerHTML = placeEmpty(); S.items = []; $('#cnt').textContent = ''; return; }
-    S.items = itemsFor(t);
-    list.innerHTML = S.items.length ? S.items.map((it, i) => rowHtml(t, it, i)).join('') + (S.more ? `<div class="empty"><span>${S.more.toLocaleString('en-US')} more. Type a word to narrow it down, like lamp, neon or chandelier.</span></div>` : '') : `<div class="empty">${emptyMsg(t)}</div>`;
+    if (t === 'place' && S.here && S.src === 'decorate' && !S.lib) { renderHead(); list.innerHTML = '<div class="empty"><b>Loading the library…</b></div>'; S.items = []; return; }
+    if (t === 'place' && !S.here && !asking()) { renderHead(); list.innerHTML = placeEmpty(); S.items = []; $('#cnt').textContent = ''; return; }
+    S.items = items;
+    list.innerHTML = S.items.length ? S.items.map((it, i) => rowHtml(tabOf(it), it, i)).join('') + (S.more ? `<div class="empty"><span>${S.more.toLocaleString('en-US')} more. Type a word to narrow it down, like lamp, neon or chandelier.</span></div>` : '') : `<div class="empty">${emptyMsg(t)}</div>`;
     $('#cnt').textContent = S.items.length ? (S.more ? `${S.items.length}+${S.more}` : String(S.items.length)) : '';
     S.sel = -1;
     if (S.items.length) {
@@ -452,7 +494,7 @@
     return 'Nothing to show.';
   }
   function placeEmpty() {
-    const rows = S.rooms.map((r) => `<button class="btn" data-a="decorateRoom" data-n="${esc(r.name)}">${esc(r.label)}</button>`).join('');
+    const rows = roomButtons();
     return `<div class="empty"><b>Go into a room to decorate it.</b><span>Pick one and Studio takes you inside.</span><div class="acts">${rows}</div></div>`;
   }
   function doorsDoc() {
@@ -472,9 +514,11 @@
     S.sel = i; if (expand !== undefined) S.open = expand;
     const r = list.querySelector(`.row[data-i="${i}"]`); if (!r) return;
     r.classList.add('sel');
-    if (S.open || S.tab === 'shells') r.insertAdjacentHTML('beforeend', detHtml(S.tab, S.items[i]));
+    const it = S.items[i], mine = tabOf(it);
+    if (S.open || S.tab === 'shells') r.insertAdjacentHTML('beforeend', S.tab === 'place' && mine === 'shells' ? foundDet(it) : detHtml(mine, it));
     if (!noScroll) r.scrollIntoView({ block: 'nearest' });
-    if (S.tab === 'shells' && !S.items[i].ipl) previewSoon(S.items[i].model);
+    if (S.tab === 'shells' && kindOf(it) === 'shells') previewSoon(it.model);
+    else if (S.tab === 'shells' && asking()) { clearTimeout(S.shellTimer); if (S.pv) { S.pv = null; post('previewStop'); } }
     if (S.tab === 'place' && S.src === 'pieces' && S.items[i].piece) post('highlight', { id: S.items[i].id });
   }
 
@@ -510,16 +554,15 @@
   // shoots only those, Decorate and Build alike, so new furniture is not stuck behind thousands
   // of older game props.
   const BOOTH_NEW = new Set(['4bit_props_picnic', 'ac_sth_pack', 'KawaiixQuasar_props', 'lumi_art_prop', 'quixotic_daybeds', 'Coffee', 'quix_coffin_v1']);
-  // pieces on the chosen side (Decorate or Build) that still have no picture
+  // pieces that still have no picture: furniture first, then the rest
   function boothList() {
     if (!S.lib) return [];
     const fresh = [];
     for (const g of S.lib.groups) for (const it of g.items) if (!it.off && BOOTH_NEW.has(it.src) && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]) fresh.push(it.m);
     if (fresh.length) return fresh;
-    const side = S.src === 'build' ? 'build' : 'decorate';
-    const out = [];
-    for (const g of S.lib.groups) for (const it of g.items) if (!it.off && it.use === side && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]) out.push(it.m);
-    return out;
+    const need = (use) => S.lib.all.filter((it) => !it.off && it.use === use && !S.bad.has(it.m) && !S.thumbs[it.m] && !S.hidden[it.m]).map((it) => it.m);
+    const first = need('decorate');
+    return first.length ? first : need('build');
   }
   function boothButton() {
     if (!S.lib) return '';
@@ -796,7 +839,7 @@
   }
   function hiddenButton() {
     const n = Object.keys(S.hidden).length;
-    if (!S.lib || (S.src !== 'decorate' && S.src !== 'build') || (!n && !S.showHidden)) return '';
+    if (!S.lib || S.src !== 'decorate' || (!n && !S.showHidden)) return '';
     return `<button class="btn${S.showHidden ? ' on' : ''}" data-a="toggleHidden"><i class="fa-solid fa-eye-slash"></i>&nbsp;${S.showHidden ? 'Back to the list' : 'Hidden · ' + n.toLocaleString('en-US')}</button>`;
   }
   function loadThumbs() { return post('thumbs').then((t) => { if (t && typeof t === 'object' && !Array.isArray(t)) { S.thumbs = obj(t.thumbs); S.hidden = obj(t.hidden); } if (S.shown && S.tab === 'place') render(true); }); }
@@ -871,7 +914,8 @@
   }
   function setSrc(src) {
     S.src = src;
-    if (src !== 'housing' && src !== 'pieces') S.chip.lib = src === 'build' ? 'all' : 'lighting';
+    if (src === 'decorate') S.chip.lib = 'all';
+    q.value = '';   // a button shows its list, not the last search
     if (src !== 'pieces') { keep('dps-studio-src', src); post('highlight', { id: -1 }); }
     if (src === 'pieces') loadPieces();
     render(false);
@@ -1120,7 +1164,8 @@
       case 'toggleHidden': S.showHidden = !S.showHidden; S.sel = -1; S.open = false; render(true); return;
       case 'pieceMove': if (it && it.piece) post('pieceMove', { id: it.id }).then((r) => result(r)); return;
       case 'pieceRemove': if (it && it.piece) post('pieceRemove', { id: it.id }).then((r) => { if (result(r, 'Removed. History can put it back.')) loadPieces(); }); return;
-      case 'place': if (it) post('place', { model: it.object }).then((r) => result(r)); return;
+      case 'openFound': if (it) { const want = keyOf(it); S.shellSrc = it.ipl ? 'ipls' : 'shells'; S.q.shells = q.value; setTab('shells'); setTimeout(() => { const i = S.items.findIndex((x) => keyOf(x) === want); if (i >= 0) select(i, true); }, 60); } return;
+      case 'place': if (it && S.here) post('place', { model: it.object }).then((r) => result(r)); return;
       case 'walk': post('walk'); return;
       case 'stop': clearTimeout(S.shellTimer); S.pv = null; post('previewStop'); return;
       case 'copyName': if (it) copy(it.object || it.model || it.name); return;
@@ -1201,6 +1246,8 @@
     if (b && (!modal.contains(b) || /^acc/.test(b.dataset.a))) { e.stopPropagation(); act(b.dataset.a, b); return; }
     const tbtn = e.target.closest('.mode'); if (tbtn) { setTab(tbtn.dataset.t); return; }
     const c = e.target.closest('.chip'); if (c && chips.contains(c)) {
+      if (c.dataset.more) { S.allUses = !S.allUses; renderHead(); return; }
+      if (c.dataset.k) { S.kind = c.dataset.k; render(false); return; }
       if (c.dataset.s) { setSrc(c.dataset.s); return; }
       if (c.dataset.im) { S.iplCar = !S.iplCar; S.chip.ipls = 'all'; q.value = ''; render(false); return; }
       if (S.tab === 'shells') q.value = '';   // a button shows its list, not the last search
@@ -1226,15 +1273,21 @@
   });
   $('#fleet').addEventListener('click', () => post('fleet'));
   $('#portals').addEventListener('click', () => setTab('portals'));   // DPS 2026-11-12: the door button jumps to the Portals tab
-  let qt = null; q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { qt = null; render(false); }, 90); });
+  let qt = null; q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => {
+    qt = null; if (!q.value.trim()) S.kind = 'all';
+    // making a room, before a choice is made: typing goes straight to the search over every place
+    if (S.tab === 'rooms' && S.pick && (S.pick.step || 2) === 2 && q.value.trim()) { S.pick.step = 3; S.shellSrc = 'ipls'; S.chip.ipls = 'all'; S.iplCar = false; S.q.shells = q.value; q.value = ''; setTab('shells'); return; }
+    render(false);
+  }, 140); });
   q.addEventListener('focus', () => bar.classList.add('focus'));
   q.addEventListener('blur', () => bar.classList.remove('focus'));
 
   function primary() {
     const t = S.tab;
     if (t === 'rooms') return act('decorate');
-    if (t === 'place') return act(S.src === 'pieces' ? 'pieceMove' : 'place');
-    if (t === 'shells') return act(S.items[S.sel] && S.items[S.sel].ipl ? 'iplGo' : 'walk');
+    const at = S.items[S.sel], mine = tabOf(at);
+    if (t === 'place') return act(S.src === 'pieces' ? 'pieceMove' : mine === 'shells' ? 'openFound' : 'place');
+    if (t === 'shells') return act(mine === 'place' ? 'place' : at && at.ipl ? 'iplGo' : 'walk');
     if (t === 'portals') { const it = S.items[S.sel]; if (it && !it.b) return act('portalB'); return; }
     if (t === 'spots') { const it = S.items[S.sel]; if (it) copy(`vector4(${f2(it.x)}, ${f2(it.y)}, ${f2(it.z)}, ${Number(it.h || 0).toFixed(1)})`); return; }
     if (t === 'history') return select(S.sel, true);
@@ -1369,18 +1422,19 @@
           S.iplTotal = r && typeof r.total === 'number' ? r.total : S.ipls.length;
           if (S.shown && (S.tab === 'shells' || S.tab === 'rooms')) render(true);
         });
-        S.src = store('dps-studio-src', 'decorate'); if (!['decorate', 'build', 'housing'].includes(S.src)) S.src = 'decorate';
+        S.src = store('dps-studio-src', 'decorate'); if (!['decorate', 'housing'].includes(S.src)) S.src = 'decorate';
         if (!S.lib) fetch('library.json').then((r) => r.json()).then((d) => {
           if (!d || !Array.isArray(d.groups)) throw new Error('bad');
           // label and search words worked out once, not on every key press
           for (const g of d.groups) {
             // off: not a practical prop. Left out of the list, the group chips and the photo booth;
             // a search by name still finds it, and rooms that already hold one keep it.
-            g.items = g.items.map(([m, src, use]) => { const label = pretty(m); return { m, src, use: use === 'd' ? 'decorate' : 'build', label, off: libOff(g.key, m), hay: `${m} ${label} ${src} ${g.label}`.toLowerCase() }; });
-            const on = g.items.filter((i) => !i.off);
-            g.n = { decorate: on.filter((i) => i.use === 'decorate').length, build: 0 };
-            g.n.build = on.length - g.n.decorate;
+            g.items = g.items.map(([m, src, use]) => {
+              const label = PW.nameOf(m), uses = PW.usesOf(m), names = uses.map((k) => PW.uses.find((u) => u.key === k).label);
+              return { m, src, use: use === 'd' ? 'decorate' : 'build', label, uses, cat: names.slice(0, 2).join(', ') || g.label, off: libOff(g.key, m, uses), name: PW.flat(`${m} ${label}`), rest: PW.flat(`${names.join(' ')} ${src === 'Game' ? '' : src}`), len: Math.min(6, label.split(' ').length) };
+            });
           }
+          d.all = d.groups.flatMap((g) => g.items);
           S.lib = d; if (S.shown && S.tab === 'place') render(true);
         }).catch(() => { S.src = 'housing'; toast('The library did not load, showing housing furniture', true); if (S.shown && S.tab === 'place') render(true); });
         (S.boot && !S.boot.missing ? Promise.resolve({ ok: true }) : post('boot').then((r) => {
