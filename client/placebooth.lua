@@ -1,5 +1,6 @@
 -- CLIENT (admin). The place booth: pictures of the game's own closed rooms from inside, and of the
--- street door of every place from outside. Both lists come from dps_housing. A room is switched on, the
+-- street door of every place from outside. Homes in real buildings (MLOs) are looked for inside the outline
+-- the agent walked. The lists come from dps_housing. A room is switched on, the
 -- camera goes to its biggest areas and takes the views with the most to see. By day, in the room's own light.
 -- The server files them with the shell pictures (server/shellphotos.lua). Backspace stops; the next run
 -- carries on.
@@ -7,6 +8,8 @@
 StudioC = StudioC or {}
 
 local MAX_VIEWS <const> = 2    -- pictures of one room
+local HOME_VIEWS <const> = 4   -- pictures of a home in a real building: it has more rooms
+local OWN_VIEWS <const> = 4    -- pictures an admin takes by hand
 local FOV <const> = 65.0
 local DARK <const> = 95        -- a picture darker than this (0 to 255) is brightened
 local PITCH_DARK <const> = 20  -- and one darker than this gets a lamp first
@@ -33,15 +36,15 @@ local function roomy(eye)
 end
 
 ---A point at eye height over the floor near `c`, with air round it.
----id: the room it has to be in.
-local function eyeNear(c, reach, high, id)
+---id: the room it has to be in. low: no floor under this height, or nil.
+local function eyeNear(c, reach, high, id, low)
     for r = 0.0, math.min(reach, 6.0), 1.5 do
         for h = 0, r == 0.0 and 0 or 315, 45 do
             local p = c + dirOf(h) * r
             -- the size of a room is its box: the floor can be well over the bottom of it, and there can be more than one
             for up = 1.5, math.max(1.5, high - 0.3), 2.0 do
                 local floor = ray(p + vec3(0.0, 0.0, up), p + vec3(0.0, 0.0, up - 3.5))
-                if floor then
+                if floor and (not low or floor.z > low - 0.6) then
                     local roof = ray(floor + vec3(0.0, 0.0, 0.2), floor + vec3(0.0, 0.0, 2.2))
                     local eye = floor + vec3(0.0, 0.0, roof and math.max(1.0, roof.z - floor.z - 0.4) or 1.7)
                     if GetInteriorAtCoords(eye.x, eye.y, eye.z) == id and roomy(eye) then return eye end
@@ -177,10 +180,42 @@ local function streetReady(at)
     return loaded
 end
 
----@return string? why nil when the room has its pictures
-local function photoRoom(room)
+---Takes the best of `views`, the best one first. v.id is the interior a view is in, 0 for a house that is not one.
+---@return string? why nil when there are pictures
+local function shootViews(name, views, max, settle)
+    if #views == 0 then return 'nofloor' end
+    table.sort(views, function(a, b) return a.score > b.score end)   -- the best one is the picture people see first
+    local done, spare = 0, nil
+    for i, v in ipairs(views) do
+        if done >= max or done > 0 and v.score < views[1].score * 0.5 then break end
+        StudioC.Stage.Cover(true)
+        local key
+        if v.id ~= 0 then key = roomAt(v.pos, v.id) else goTo(v.pos) end
+        StudioC.Stage.Room(key and v.id, key)
+        StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
+        local ready = settle(v.pos)
+        print(('[dps-studio] place %s: view %d of %d, score %.1f, room %s, admin in %s, camera spot in %s, ready %s, loaded %s'):format(name, i, #views, v.score,
+            v.id, GetInteriorFromEntity(cache.ped), GetInteriorAtCoords(v.pos.x, v.pos.y, v.pos.z), IsInteriorReady(v.id), ready))
+        local there = key or v.id == 0
+        if not there then print(('[dps-studio] place %s: view %d of %d, the game never put it in the room'):format(name, i, #views)) end
+        local data, weak
+        if there then data, weak = take(name, v) end
+        if weak then
+            print(('[dps-studio] place %s: view %d of %d is mostly black, looking for a better one'):format(name, i, #views))
+            data, spare = nil, spare or data
+        end
+        if data and save(name, done + 1, data) then done = done + 1 end
+    end
+    if done == 0 and spare and save(name, 1, spare) then done = 1 end
+    if done == 0 then return 'empty' end
+    lib.callback.await('dps-studio:shellDone', false, name, done, false)
+end
+
+---Switches a room on and puts the admin on its first floor.
+---@return table? r { id, at, floors, spots, first, settle }, string? why
+local function openRoom(room)
     local at = vec3(room.x, room.y, room.z)
-    if not exports.dps_housing:RoomOn(room.label) then return 'failed' end
+    if not exports.dps_housing:RoomOn(room.label) then return nil, 'failed' end
     local id = exports.dps_housing:RoomId()
     local ours = id == 0   -- a room of one of our own maps: always on, so the game is asked for its number
     local floors, spots = {}, #room.spots > 0 and room.spots or { { 0.0, 0.0, -1.0, 6.0, 4.0 } }
@@ -202,56 +237,182 @@ local function photoRoom(room)
             Wait(100)
             id = GetInteriorAtCoords(at.x, at.y, at.z)
         until id ~= 0 and IsInteriorReady(id) and HasCollisionLoadedAroundEntity(cache.ped) or GetGameTimer() > t
-        if id == 0 then return 'notready' end
+        if id == 0 then return nil, 'notready' end
     end
-    if not settle(first) then return 'notready' end
+    if not settle(first) then return nil, 'notready' end
+    return { id = id, at = at, floors = floors, spots = spots, first = first, settle = settle }
+end
 
+---@return string? why nil when the room has its pictures
+local function photoRoom(room)
+    local r, why = openRoom(room)
+    if not r then return why end
+    local floors, spots, id = r.floors, r.spots, r.id
     -- Views from the measured floors and the biggest areas; the best of them are taken.
     local views = {}
     local function look(eye)
         for _ = 1, eye and 2 or 0 do
             local v = bestView(eye, views, id)
-            if v then views[#views + 1] = v end
+            if v then v.id = id; views[#views + 1] = v end
         end
     end
-    for i, f in ipairs(floors) do look(eyeOver(f, id, i == 1 and 3000 or 500)) end
+    local low   -- the lowest measured floor: what is under it is a pit, not a room
+    for i, f in ipairs(floors) do
+        look(eyeOver(f, id, i == 1 and 3000 or 500))
+        low = math.min(low or f.z, f.z)
+    end
     for i = 1, math.min(#spots, 3) do
         local s = spots[i]
         -- the boxes of some rooms are nowhere near the room: one with no measured floor at its height is left out
         local real = #floors == 0
         for _, f in ipairs(room.floors or {}) do real = real or f[3] > s[3] - 3.0 and f[3] < s[3] + s[5] + 1.0 end
-        if real then look(eyeNear(at + vec3(s[1] + 0.0, s[2] + 0.0, s[3] + 0.0), s[4], s[5], id)) end
+        if real then look(eyeNear(r.at + vec3(s[1] + 0.0, s[2] + 0.0, s[3] + 0.0), s[4], s[5], id, low)) end
     end
     if #views == 0 then print(('[dps-studio] place %s: no floor, %d measured, %d areas, admin in %s, ground loaded %s'):format(room.name, #floors, #spots,
         GetInteriorFromEntity(cache.ped), HasCollisionLoadedAroundEntity(cache.ped))) end
-    if #views == 0 then return 'nofloor' end
     -- The first floor is the one people walk in on: a view from up in the beams only when there is no other.
     for _, v in ipairs(views) do
         if floors[1] and v.pos.z - floors[1].z > 5.0 then v.score = v.score - 5.0 end
     end
-    table.sort(views, function(a, b) return a.score > b.score end)   -- the best one is the picture people see first
-    local done, spare = 0, nil
-    for i, v in ipairs(views) do
-        if done >= MAX_VIEWS or done > 0 and v.score < views[1].score * 0.5 then break end
-        StudioC.Stage.Cover(true)
-        local key = roomAt(v.pos, id)
-        StudioC.Stage.Room(key and id, key)
-        StudioC.Stage.Look(v.pos, v.h, -6.0, FOV)
-        local ready = settle(v.pos)
-        print(('[dps-studio] place %s: view %d of %d, score %.1f, room %s, admin in %s, camera spot in %s, ready %s, loaded %s'):format(room.name, i, #views, v.score,
-            id, GetInteriorFromEntity(cache.ped), GetInteriorAtCoords(v.pos.x, v.pos.y, v.pos.z), IsInteriorReady(id), ready))
-        if not key then print(('[dps-studio] place %s: view %d of %d, the game never put it in the room'):format(room.name, i, #views)) end
-        local data, weak
-        if key then data, weak = take(room.name, v) end
-        if weak then
-            print(('[dps-studio] place %s: view %d of %d is mostly black, looking for a better one'):format(room.name, i, #views))
-            data, spare = nil, spare or data
-        end
-        if data and save(room.name, done + 1, data) then done = done + 1 end
+    return shootViews(room.name, views, MAX_VIEWS, r.settle)
+end
+
+---True when x, y is inside the walked outline of a building.
+local function within(points, x, y)
+    local inside, j = false, #points
+    for i = 1, #points do
+        local a, b = points[i], points[j]
+        if (a.y > y) ~= (b.y > y) and x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x then inside = not inside end
+        j = i
     end
-    if done == 0 and spare and save(room.name, 1, spare) then done = 1 end
-    if done == 0 then return 'empty' end
-    lib.callback.await('dps-studio:shellDone', false, room.name, done, false)
+    return inside
+end
+
+---The spots to look from in a home in a real building, spread over all its floors: { eye, id }.
+local function homeEyes(home)
+    local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
+    for _, p in ipairs(home.points) do x1, y1, x2, y2 = math.min(x1, p.x), math.min(y1, p.y), math.max(x2, p.x), math.max(y2, p.y) end
+    local step = math.max(1.0, math.sqrt((x2 - x1) * (y2 - y1) / 200))
+    local found, rooms = {}, false
+    for x = x1 + step / 2, x2, step do
+        for y = y1 + step / 2, y2, step do
+            local from = home.high
+            for _ = 1, within(home.points, x, y) and 8 or 0 do
+                local floor = ray(vec3(x, y, from), vec3(x, y, home.low))
+                if not floor then break end
+                local roof = ray(floor + vec3(0.0, 0.0, 0.3), floor + vec3(0.0, 0.0, 12.0))
+                if roof and roof.z - floor.z > 2.0 then
+                    local eye = floor + vec3(0.0, 0.0, 1.6)
+                    local id = GetInteriorAtCoords(eye.x, eye.y, eye.z)
+                    if roomy(eye) then
+                        found[#found + 1] = { eye = eye, id = id }
+                        rooms = rooms or id ~= 0
+                    end
+                end
+                from = floor.z - 0.3
+            end
+        end
+        Wait(0)
+    end
+    -- a porch or a car port is in no room: only used when the whole house is not one
+    local list = {}
+    for _, e in ipairs(found) do if not rooms or e.id ~= 0 then list[#list + 1] = e end end
+    -- each next one is the farthest from those that are in already
+    local out = { list[1] }
+    while #out > 0 and #out < math.min(10, #list) do
+        local best, most = nil, 2.0
+        for _, e in ipairs(list) do
+            local near = math.huge
+            for _, o in ipairs(out) do near = math.min(near, #(vec3(e.eye.x, e.eye.y, e.eye.z * 3.0) - vec3(o.eye.x, o.eye.y, o.eye.z * 3.0))) end
+            if near > most then best, most = e, near end
+        end
+        if not best then break end
+        out[#out + 1] = best
+    end
+    print(('[dps-studio] place %s: %d spots inside the outline, %d in a room, %d to look from'):format(home.name, #found, #list, #out))
+    return out
+end
+
+---Loads a home in a real building and finds the spots in it.
+---@return table? eyes, string? why
+local function openHome(home)
+    local door = vec3(home.x, home.y, home.z)
+    goTo(door + vec3(0.0, 0.0, 1.0))
+    if not streetReady(door) then return nil, 'notready' end
+    local eyes
+    local t = GetGameTimer() + 8000
+    repeat
+        Wait(500)
+        eyes = homeEyes(home)
+    until #eyes > 0 or GetGameTimer() > t
+    if #eyes == 0 then return nil, 'nofloor' end
+    return eyes
+end
+
+---@return string? why nil when the home has its pictures
+local function photoHome(home)
+    local eyes, why = openHome(home)
+    if not eyes then return why end
+    local views = {}
+    for _, e in ipairs(eyes) do
+        goTo(e.eye)   -- the walls only answer near the player
+        Wait(100)
+        local v = bestView(e.eye, views, e.id)
+        if v then v.id = e.id; views[#views + 1] = v end
+    end
+    local settledAt
+    return shootViews(home.name, views, HOME_VIEWS, function(p)
+        if settledAt and #(settledAt - p) < 25.0 then return true end
+        settledAt = p
+        return streetReady(p)
+    end)
+end
+
+---The admin walks round and takes the pictures. They take the place of the ones that are there.
+---@return string? why nil when at least one was taken
+local function ownPictures(p)
+    local Stage = StudioC.Stage
+    local start
+    if p.points then
+        local eyes = openHome(p)
+        start = eyes and eyes[1].eye - vec3(0.0, 0.0, 0.6) or vec3(p.x, p.y, p.z + 1.0)
+    else
+        local r, why = openRoom(p)
+        if not r then return why end
+        start = r.first + vec3(0.0, 0.0, 1.0)
+    end
+    goTo(start)
+    Wait(300)
+    Stage.Cover(false)
+    Stage.Walk(true)
+    local n, shown = 0, nil
+    while not Stage.Stopped() and n < OWN_VIEWS do
+        DisableControlAction(0, 191, true)
+        if shown ~= n then
+            shown = n
+            SendNUIMessage({ action = 'keys', title = ('%s · %d of %d taken'):format(p.label, n, OWN_VIEWS),
+                keys = { { 'Enter', 'take this picture' }, { 'Backspace', n > 0 and 'done' or 'stop' } } })
+        end
+        if IsDisabledControlJustPressed(0, 191) then
+            local pos, rot, fov = GetFinalRenderedCamCoord(), GetFinalRenderedCamRot(2), GetFinalRenderedCamFov()
+            local id, key = GetInteriorFromEntity(cache.ped), GetRoomKeyFromEntity(cache.ped)
+            Stage.Walk(false)
+            Stage.Room(id ~= 0 and key ~= 0 and id, key)
+            local data = take(p.name, { pos = pos, h = rot.z, pitch = rot.x, fov = fov })
+            if data and save(p.name, n + 1, data) then
+                n = n + 1
+            else
+                lib.notify({ type = 'error', description = 'That one did not work, nothing to see in it. Try another spot.' })
+            end
+            Stage.Room()
+            Stage.Walk(true)
+            shown = nil
+        end
+        Wait(0)
+    end
+    Stage.Walk(false)
+    if n == 0 then return 'stopped' end
+    lib.callback.await('dps-studio:shellDone', false, p.name, n, false)
 end
 
 ---@return string? why
@@ -312,8 +473,8 @@ function StudioC.PlaceNeed()
     local ok, list = pcall(function() return exports.dps_housing:PhotoList() end)
     local r = lib.callback.await('dps-studio:shellPhotos', false)
     if not ok or type(list) ~= 'table' or not r or not r.base then return nil end
-    local need = { rooms = {}, fronts = {}, first = true }
-    for _, kind in ipairs({ 'rooms', 'fronts' }) do
+    local need = { rooms = {}, fronts = {}, homes = {}, first = true }
+    for _, kind in ipairs({ 'rooms', 'fronts', 'homes' }) do
         for _, p in ipairs(list[kind] or {}) do
             if r.have[p.name] then
                 if kind == 'rooms' then need.first = false end
@@ -327,7 +488,8 @@ function StudioC.PlaceNeed()
     return need
 end
 
-function StudioC.PlaceBooth(list)
+---own: the admin takes the pictures by hand. again: they may take the place of pictures that are there.
+function StudioC.PlaceBooth(list, own, again)
     local Stage = StudioC.Stage
     if type(list) ~= 'table' or #list == 0 then return end
     if not Stage.Open(false, true) then return end
@@ -336,17 +498,19 @@ function StudioC.PlaceBooth(list)
     local started = GetGameTimer()
     for i, p in ipairs(list) do
         if Stage.Stopped() then break end
-        Stage.Progress(p.room and 'Interior photos' or 'Street door photos', i, total, i > 3 and (GetGameTimer() - started) / (i - 1) or nil)
+        Stage.Progress((p.room or p.points) and 'Interior photos' or 'Street door photos', i, total, i > 3 and (GetGameTimer() - started) / (i - 1) or nil)
         print(('[dps-studio] place %s: loading for its pictures'):format(p.name))
         Stage.Room()
         Stage.Cover(true)
-        lib.callback.await('dps-studio:shellStart', false, p.name)   -- crash skip: the server knows which one is up
-        local ok, why = pcall(p.room and photoRoom or photoFront, p)
+        lib.callback.await('dps-studio:shellStart', false, p.name, again == true)   -- crash skip: the server knows which one is up
+        local ok, why = pcall(own and ownPictures or p.room and photoRoom or p.points and photoHome or photoFront, p)
         if not ok then print(('[dps-studio] place %s: %s'):format(p.name, tostring(why))) why = 'failed' end
         Stage.Lamps(nil)
         SetEntityCoordsNoOffset(cache.ped, Stage.SPOT.x, Stage.SPOT.y, Stage.SPOT.z - 40.0, false, false, false)
         if p.room then exports.dps_housing:RoomOff() end
-        if why then
+        if why == 'stopped' then
+            print(('[dps-studio] place %s: stopped, no pictures taken'):format(p.name))
+        elseif why then
             skipped = skipped + 1
             lib.callback.await('dps-studio:shellSkip', false, p.name, why)
             print(('[dps-studio] place %s: %s, skipped'):format(p.name, why))
@@ -360,5 +524,40 @@ function StudioC.PlaceBooth(list)
     Stage.Close()
     print(('[dps-studio] place booth: %d done, %d skipped, %d asked for'):format(done, skipped, total))
     lib.notify({ type = 'success', description = ('Place photos: %d done%s%s'):format(done,
-        skipped > 0 and (', ' .. skipped .. ' skipped') or '', stopped and '. Stopped, it carries on next time.' or '.') })
+        skipped > 0 and (', ' .. skipped .. ' skipped') or '', stopped and not own and '. Stopped, it carries on next time.' or '.') })
 end
+
+---The pictures of one place, asked for by dps_housing. want: { home = id } for a home (its street door too), or
+---{ room = label }. own: the admin takes the inside by hand. Nothing happens for somebody who is not an admin.
+exports('PlacePhotos', function(want, own)
+    if type(want) ~= 'table' or StudioC.Stage.Running() then return false end
+    local all = exports.dps_housing:PhotoList()
+    if type(all) ~= 'table' then return false end
+    local list = {}
+    local function add(from, test)
+        for _, p in ipairs(from or {}) do if test(p) then list[#list + 1] = p end end
+    end
+    if want.room then
+        add(all.rooms, function(p) p.room = p.label == want.room return p.room end)
+    else
+        local function mine(p) return p.id == tostring(want.home) end
+        add(all.homes, mine)
+        if not own then add(all.fronts, mine) end
+    end
+    if #list == 0 then
+        lib.notify({ type = 'error', description = 'Nothing to photograph there.' })
+        return false
+    end
+    if GetResourceState('screencapture') ~= 'started' then
+        lib.notify({ type = 'error', description = 'The photos need screencapture running' })
+        return false
+    end
+    CreateThread(function()
+        local ok, err = pcall(StudioC.PlaceBooth, list, own == true, true)
+        if ok then return end
+        print(('[dps-studio] place photos stopped on an error: %s'):format(tostring(err)))
+        StudioC.Stage.Close()
+        lib.notify({ type = 'error', description = 'The photos stopped on an error. The game log says more.' })
+    end)
+    return true
+end)
