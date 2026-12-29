@@ -982,7 +982,7 @@
         if (!await confirmBox('Change shell or way out', 'Pick a shell and mark the way out again. With the same shell every look stays. A different shell starts with one empty look, and the old room stays in History.', 'Go on')) return;
         const r = await post('roomNew', { name: it.name, label: it.label, keepDoor: true });
         if (!result(r)) return;
-        S.pick = { name: it.name, label: it.label, step: 2 }; setTab('rooms'); return;
+        S.pick = { name: it.name, label: it.label, step: 2, redo: true }; setTab('rooms'); return;
       }
       case 'copy': {
         const v = await ask('Copy room to my spot', 'A new door where you stand, with the same shell and every look.', [
@@ -1047,6 +1047,17 @@
       case 'pickBack': {   // one step back, never out of the whole room without asking
         if (!S.pick) return;
         if ((S.pick.step || 2) >= 3) { S.pick.step = 2; post('previewStop'); S.pv = null; setTab('rooms'); return; }
+        if (!S.pick.redo) {   // the first step again: the name, filled in. The door stays where it is
+          let name;
+          const v = await ask('Name of the room', 'The door stays where you marked it.', [
+            { label: 'Short name: letters, numbers, - or _', value: S.pick.name, max: 32 }, { label: 'Door words players read', value: S.pick.label, max: 40 }], 'Next',
+          async (vals) => {
+            const r = await post('roomName', { name: vals[0], label: vals[1] });
+            if (!r || !r.ok) return (r && r.err) || 'That did not work';
+            name = r.name; return null;
+          });
+          if (v) { if (S.pick) Object.assign(S.pick, { name, label: v[1] }); render(true); return; }
+        }
         if (!await confirmBox('Stop making this room?', `${S.pick.label} is not saved yet. Stop and forget it?`, 'Stop')) return;
         return act('pickCancel');
       }
@@ -1418,7 +1429,7 @@
         if (m.pick !== undefined) {
           // keep the step the panel was on; the game says which step when it knows better
           const same = S.pick && m.pick && S.pick.name === m.pick.name;
-          S.pick = m.pick ? { name: m.pick.name, label: m.pick.label, step: m.pick.step || (same ? S.pick.step : 2) || 2 } : null;
+          S.pick = m.pick ? { name: m.pick.name, label: m.pick.label, step: m.pick.step || (same ? S.pick.step : 2) || 2, redo: m.pick.redo } : null;
         }
         S.pv = m.previewing || null;
         loadThumbs();
