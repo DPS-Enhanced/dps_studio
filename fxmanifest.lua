@@ -5,7 +5,7 @@ lua54 'yes'
 name 'dps-studio'
 author 'DPS Enhanced'
 description 'DPS Studio (/studio): build the rooms players use every day. Rooms, saved looks, furniture, shells, inspect, spots, doors, voices and history on one panel.'
-version '1.22.0'
+version '1.23.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -17,6 +17,7 @@ shared_scripts {
     'shared/gameinteriors.lua',
     'shared/interiorkinds.lua',
     'shared/crowds.lua',
+    'shared/propfiles.lua',
 }
 client_scripts {
     'client/body.lua',     -- holds the admin's body and lets go of it: every screen that moves them
@@ -57,6 +58,10 @@ server_scripts {
 }
 
 ui_page 'html/index.html'
+data_file 'DLC_ITYP_REQUEST' 'mp_residential.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'm24_1_dlc_int_01.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'sum_int_mp_yacht.ytyp'
+
 files { 'html/index.html', 'html/style.css', 'html/dps-look.css', 'html/propwords.js', 'html/app.js', 'html/library.json', 'html/dps-logo.svg', 'data/timecycle_studio.xml' }
 data_file 'TIMECYCLEMOD_FILE' 'data/timecycle_studio.xml'
 

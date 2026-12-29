@@ -457,6 +457,9 @@ local function checkLibrary()
             end
         end
         print(('[dps-studio] library: %d models, %d left out (%d the game has not loaded, %d from packs that are not running)'):format(n, #bad, game, #bad - game))
+        for _, f in ipairs(StudioPropFiles) do
+            print(('[dps-studio] prop file %s: %s'):format(f.file, IsModelInCdimage(joaat(f.prop)) and 'loaded' or 'NOT loaded'))
+        end
         nui({ action = 'libBad', names = bad })
     end)
 end
